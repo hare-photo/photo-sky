@@ -79,11 +79,18 @@ form.search {
 }
 .row { display: flex; gap: 8px; }
 .row input[type="text"] { flex: 1; min-width: 0; }
+select {
+  font: inherit; font-size: 16px; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0;
+}
+.pick { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
+.pick label, .free label { display: grid; gap: 4px; font-size: .78rem; color: var(--muted); min-width: 0; }
+.free { border-top: 1px dashed var(--line); padding-top: 12px; display: grid; gap: 4px; }
 input[type="text"], input[type="date"] {
   font: inherit; font-size: 16px; color: var(--ink); background: var(--bg);
   border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
 }
-input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button {
   font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line);
   background: var(--surface); color: var(--ink); padding: 8px 14px;
@@ -173,13 +180,17 @@ footer a { color: inherit; }
 <div class="wrap">
   <header>
     <h1>撮影空模様</h1>
-    <p>地名を入れると、その場所の雲の量（高い雲・中くらいの雲・低い雲）と光の読みを出します。</p>
+    <p>場所を選ぶと、その場所の雲の量（高い雲・中くらいの雲・低い雲）と光の読みを出します。</p>
   </header>
 
   <form class="search" id="search" autocomplete="off">
-    <div class="row">
-      <input type="text" id="place" name="place" placeholder="例：広島県尾道市、尾道駅、八尾市" aria-label="場所" value="広島県尾道市">
-      <button type="submit" class="primary">調べる</button>
+    <div class="pick">
+      <label for="pref">都道府県
+        <select id="pref" name="pref"><option value="">読み込み中…</option></select>
+      </label>
+      <label for="city">市区町村
+        <select id="city" name="city"><option value="">先に都道府県を選ぶ</option></select>
+      </label>
     </div>
     <div class="days" role="group" aria-label="日付">
       <button type="button" id="d-2" data-mode="two" aria-pressed="true">今日と明日</button>
@@ -188,6 +199,13 @@ footer a { color: inherit; }
       <input type="date" id="date" aria-label="日付を選ぶ">
     </div>
     <div class="recent" id="recent" hidden></div>
+    <div class="free">
+      <label for="place">一覧にない駅名・スポット名で探す</label>
+      <div class="row">
+        <input type="text" id="place" name="place" placeholder="例：尾道駅、千光寺" enterkeyhint="search">
+        <button type="submit" class="primary">探す</button>
+      </div>
+    </div>
   </form>
 
   <div class="status" id="status" role="status">読み込み中…</div>
@@ -448,21 +466,59 @@ let currentPlaces = [];
 
 function store(key, val) { try { if (val === undefined) return JSON.parse(localStorage.getItem(key) || "null"); localStorage.setItem(key, JSON.stringify(val)); } catch (e) { return null; } }
 
+// 最近見た場所（この端末のブラウザにだけ残る）
 function renderRecent() {
-  const list = store("recent") || [];
+  const list = (store("recent2") || []).filter((p) => p && p.latitude != null);
   const box = $("recent"); box.textContent = "";
   if (!list.length) { box.hidden = true; return; }
   box.append(el("span", null, "最近："));
   for (const p of list) {
-    const b = el("button", null, p); b.type = "button";
-    b.addEventListener("click", () => { $("place").value = p; run(); });
+    const b = el("button", null, p.name); b.type = "button";
+    b.addEventListener("click", () => { syncSelects(p); $("alts").hidden = true; showPlace(p); });
     box.append(b);
   }
   box.hidden = false;
 }
-function remember(text) {
-  const list = (store("recent") || []).filter((p) => p !== text);
-  list.unshift(text); store("recent", list.slice(0, 6)); renderRecent();
+function remember(p) {
+  const item = { admin1: p.admin1, name: p.name, latitude: p.latitude, longitude: p.longitude };
+  const list = (store("recent2") || []).filter((q) => q && !(q.admin1 === item.admin1 && q.name === item.name));
+  list.unshift(item); store("recent2", list.slice(0, 6)); renderRecent();
+}
+
+// 都道府県 → 市区町村 の選択肢
+let AREAS = null;
+const cityLabel = (c) => { const m = c.match(/^(.+?郡)(.+)$/); return m ? `${m[2]}（${m[1]}）` : c; };
+function fillCities(pref, chosen) {
+  const sel = $("city"); sel.textContent = "";
+  const first = el("option", null, "選んでください"); first.value = ""; sel.append(first);
+  for (const [name] of (AREAS[pref] || [])) {
+    const o = el("option", null, cityLabel(name)); o.value = name;
+    if (name === chosen) o.selected = true;
+    sel.append(o);
+  }
+}
+function syncSelects(p) {
+  if (!AREAS || !AREAS[p.admin1]) return;
+  $("pref").value = p.admin1;
+  fillCities(p.admin1, (AREAS[p.admin1].find(([n]) => n === p.name) || [])[0]);
+}
+async function loadAreas() {
+  try {
+    const res = await fetch("areas.json");
+    AREAS = await res.json();
+  } catch (e) {
+    $("pref").textContent = ""; $("pref").append(el("option", null, "一覧を読み込めません"));
+    return false;
+  }
+  const sel = $("pref"); sel.textContent = "";
+  const first = el("option", null, "選んでください"); first.value = ""; sel.append(first);
+  for (const pref of Object.keys(AREAS)) { const o = el("option", null, pref); o.value = pref; sel.append(o); }
+  return true;
+}
+function areaPlace() {
+  const pref = $("pref").value, city = $("city").value;
+  const row = pref && city && (AREAS[pref] || []).find(([n]) => n === city);
+  return row ? { admin1: pref, name: row[0], latitude: row[1], longitude: row[2] } : null;
 }
 
 function range() {
@@ -475,7 +531,10 @@ function range() {
 
 function setStatus(text, isError) { const s = $("status"); s.textContent = text; s.className = "status" + (isError ? " error" : ""); s.hidden = !text; }
 
+let lastPlace = null;
 async function showPlace(place) {
+  lastPlace = place;
+  remember(place);
   const [start, end] = range();
   setStatus("予報を取得しています…");
   const area = [place.admin1, place.name].filter(Boolean).join("");
@@ -506,37 +565,44 @@ function renderAlts(places, chosen) {
   box.hidden = false;
 }
 
-async function run() {
+// 文字で探す
+async function searchText() {
   const text = $("place").value.trim();
-  if (!text) { setStatus("場所を入れてください（例：広島県尾道市）", true); return; }
+  if (!text) { setStatus("駅名やスポット名を入れてください（例：尾道駅）", true); return; }
   setStatus("場所を探しています…");
-  try {
-    currentPlaces = await findPlaces(text);
-  } catch (e) {
-    setStatus("場所を探せませんでした。電波の状態を確認して、もう一度お試しください。", true); return;
+  let places;
+  try { places = await findPlaces(text); }
+  catch (e) { setStatus("場所を探せませんでした。電波の状態を確認して、もう一度お試しください。", true); return; }
+  if (!places.length) {
+    setStatus(`「${text}」が見つかりませんでした。上の一覧から市区町村を選んでください。`, true); return;
   }
-  if (!currentPlaces.length) {
-    setStatus(`「${text}」が見つかりませんでした。市や町の名前だけ（例：尾道市）で試してください。`, true);
-    $("result").hidden = true; $("days").textContent = ""; return;
-  }
-  remember(text);
-  renderAlts(currentPlaces, currentPlaces[0]);
-  await showPlace(currentPlaces[0]);
+  renderAlts(places, places[0]);
+  syncSelects(places[0]);
+  await showPlace(places[0]);
 }
+// 日付を変えたとき：いま表示中の場所でもう一度
+function rerun() { if (lastPlace) showPlace(lastPlace); }
 
 function setMode(m) {
   mode = m;
   document.querySelectorAll(".days button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
 }
-document.querySelectorAll(".days button").forEach((b) => b.addEventListener("click", () => { setMode(b.dataset.mode); $("date").value = ""; run(); }));
-$("date").addEventListener("change", () => { if ($("date").value) { setMode("date"); run(); } });
+document.querySelectorAll(".days button").forEach((b) => b.addEventListener("click", () => { setMode(b.dataset.mode); $("date").value = ""; rerun(); }));
+$("date").addEventListener("change", () => { if ($("date").value) { setMode("date"); rerun(); } });
+$("pref").addEventListener("change", () => { fillCities($("pref").value); });
+$("city").addEventListener("change", () => { const p = areaPlace(); if (p) { $("alts").hidden = true; showPlace(p); } });
 $("date").min = tokyoToday(); $("date").max = addDays(tokyoToday(), 10);
-$("search").addEventListener("submit", (e) => { e.preventDefault(); run(); });
+$("search").addEventListener("submit", (e) => { e.preventDefault(); searchText(); });
 
-const last = (store("recent") || [])[0];
-if (last) $("place").value = last;
-renderRecent();
-run();
+// 最初の表示：最近見た場所、なければ 広島県尾道市
+(async () => {
+  renderRecent();
+  await loadAreas();
+  const last = (store("recent2") || [])[0];
+  if (last) { syncSelects(last); showPlace(last); return; }
+  if (AREAS && AREAS["広島県"]) { $("pref").value = "広島県"; fillCities("広島県", "尾道市"); const p = areaPlace(); if (p) { showPlace(p); return; } }
+  setStatus("都道府県と市区町村を選んでください。");
+})();
 </script>
 </body>
 </html>
