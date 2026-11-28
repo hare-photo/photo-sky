@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>看板猫のいるお店</title>
+<meta name="description" content="全国の喫茶店・カフェなどにいる看板猫を、出典つきでまとめた一覧">
+<meta name="theme-color" content="#f6f1ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17130f" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* 配置：見出し → 探す（言葉・地方・都道府県・状態）→ お店のカード → 調べた地域の記録 */
+:root {
+  --bg: #f6f1ea;
+  --surface: #ffffff;
+  --ink: #231c15;
+  --muted: #6e6257;
+  --line: #e3d9cc;
+  --accent: #9a5a2a;        /* 古い喫茶店の焦げ茶 */
+  --accent-soft: #f3e4d4;
+  --good: #2b7a55;
+  --good-soft: #dff0e6;
+  --past: #9a6a12;
+  --past-soft: #f7ebcf;
+  --unknown: #5f6b78;
+  --unknown-soft: #e6eaef;
+  --font-display: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --font-body: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --radius: 14px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17130f; --surface: #221c16; --ink: #f1e9df; --muted: #b3a595; --line: #3a3027;
+    --accent: #e3a066; --accent-soft: #3a2a1c; --good: #78d2a6; --good-soft: #183528;
+    --past: #e8c071; --past-soft: #3a2f16; --unknown: #a9b5c2; --unknown-soft: #262d35;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17130f; --surface: #221c16; --ink: #f1e9df; --muted: #b3a595; --line: #3a3027;
+  --accent: #e3a066; --accent-soft: #3a2a1c; --good: #78d2a6; --good-soft: #183528;
+  --past: #e8c071; --past-soft: #3a2f16; --unknown: #a9b5c2; --unknown-soft: #262d35;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  line-height: 1.65;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 16px calc(48px + env(safe-area-inset-bottom, 0px));
+  -webkit-text-size-adjust: 100%;
+}
+.wrap { max-width: 680px; margin: 0 auto; }
+header { margin-bottom: 18px; }
+h1 { font-family: var(--font-display); font-size: 1.5rem; margin: 0 0 2px; letter-spacing: .01em; }
+.lead { color: var(--muted); font-size: .85rem; margin: 0; }
+
+.search { display: flex; gap: 8px; margin: 16px 0 12px; }
+.search input {
+  flex: 1; min-width: 0; font: inherit; font-size: 1rem; padding: 11px 14px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink);
+}
+.search input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex-shrink: 0; font: inherit; font-size: .85rem; font-weight: 500; padding: 6px 14px;
+  border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chips.sub { margin-top: 4px; }
+.chips.sub .chip { border-radius: 8px; font-size: .8rem; padding: 5px 11px; }
+.chip .n { opacity: .7; margin-left: 3px; font-size: .75em; }
+
+.count { color: var(--muted); font-size: .82rem; margin: 10px 2px; }
+
+.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 16px 16px 14px; margin-bottom: 14px;
+}
+.card.is-past { border-left: 4px solid var(--past); }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; font-size: .75rem; }
+.tag { padding: 2px 8px; border-radius: 6px; font-weight: 700; }
+.tag.place { background: var(--accent-soft); color: var(--accent); }
+.tag.kind { background: transparent; border: 1px solid var(--line); color: var(--muted); font-weight: 500; }
+.tag.now { background: var(--good-soft); color: var(--good); }
+.tag.past { background: var(--past-soft); color: var(--past); }
+.tag.unknown { background: var(--unknown-soft); color: var(--unknown); }
+.name { font-family: var(--font-display); font-size: 1.2rem; line-height: 1.4; margin: 0 0 4px; }
+.where { color: var(--muted); font-size: .82rem; margin: 0 0 10px; }
+.cat { background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; font-size: .9rem; white-space: pre-wrap; }
+.cat b { color: var(--accent); }
+.seen { font-size: .8rem; color: var(--muted); margin: 8px 0 0; }
+.note { font-size: .8rem; color: var(--past); margin: 6px 0 0; }
+.foot { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: flex-end; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.sources { font-size: .78rem; color: var(--muted); margin: 0; padding: 0; list-style: none; min-width: 0; flex: 1 1 220px; }
+.sources a { color: var(--accent); word-break: break-all; }
+.map {
+  flex-shrink: 0; text-decoration: none; font-size: .82rem; font-weight: 700; color: var(--accent);
+  border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; background: var(--bg);
+}
+.empty { text-align: center; color: var(--muted); padding: 40px 12px; font-size: .9rem; }
+
+details.log { margin-top: 28px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; }
+details.log summary { cursor: pointer; font-weight: 700; font-size: .9rem; }
+.log table { width: 100%; border-collapse: collapse; font-size: .82rem; margin-top: 10px; }
+.log th, .log td { text-align: left; padding: 6px 4px; border-top: 1px solid var(--line); }
+.log th { color: var(--muted); font-weight: 500; }
+.updated { color: var(--muted); font-size: .75rem; text-align: center; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>看板猫のいるお店</h1>
+    <p class="lead">口コミやお店の発信から、猫がいると書かれたお店を出典つきで集めています。</p>
+  </header>
+
+  <div class="search">
+    <input id="q" type="search" placeholder="店名・地名・駅・猫の名前" aria-label="言葉で探す">
+  </div>
+  <div class="chips" id="regions" role="group" aria-label="地方"></div>
+  <div class="chips sub" id="prefs" role="group" aria-label="都道府県" hidden></div>
+  <div class="chips sub" id="states" role="group" aria-label="猫の状態"></div>
+
+  <p class="count" id="count"></p>
+  <div id="list"></div>
+
+  <details class="log" id="logBox" hidden>
+    <summary>調べた地域の記録</summary>
+    <table>
+      <thead><tr><th>地域</th><th>調べた日</th><th>見つかった数</th></tr></thead>
+      <tbody id="logBody"></tbody>
+    </table>
+  </details>
+  <p class="updated" id="updated"></p>
+</div>
+
+<script>
+const REGIONS = {
+  '北海道・東北': ['北海道','青森県','岩手県','宮城県','秋田県','山形県','福島県'],
+  '関東': ['東京都','神奈川県','埼玉県','千葉県','茨城県','栃木県','群馬県'],
+  '中部': ['新潟県','富山県','石川県','福井県','山梨県','長野県','岐阜県','静岡県','愛知県'],
+  '近畿': ['三重県','滋賀県','京都府','大阪府','兵庫県','奈良県','和歌山県'],
+  '中国': ['鳥取県','島根県','岡山県','広島県','山口県'],
+  '四国': ['徳島県','香川県','愛媛県','高知県'],
+  '九州・沖縄': ['福岡県','佐賀県','長崎県','熊本県','大分県','宮崎県','鹿児島県','沖縄県']
+};
+const STATES = [['all','すべて'], ['現役','いま猫がいる'], ['過去','以前いた'], ['不明','わからない']];
+const STATE_LABEL = { '現役': ['now','いま猫がいる'], '過去': ['past','以前いた'], '不明': ['unknown','いるかわからない'] };
+
+let data = { shops: [], areas: [] };
+let region = 'すべて', pref = 'すべて', state = 'all';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl = u => /^https?:\/\//.test(u || '') ? u : '';
+const shortPref = p => p.replace(/[都府県]$/, '') || p;
+
+function fmtMonth(s) {
+  if (!s) return '';
+  const m = String(s).match(/^(\d{4})(?:-(\d{1,2}))?/);
+  if (!m) return esc(s);
+  return m[2] ? `${m[1]}年${Number(m[2])}月` : `${m[1]}年`;
+}
+
+function chip(label, pressed, onClick, n) {
+  const b = document.createElement('button');
+  b.className = 'chip';
+  b.type = 'button';
+  b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+  b.innerHTML = esc(label) + (n != null ? `<span class="n">${n}</span>` : '');
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function countBy(list, fn) {
+  const c = {};
+  list.forEach(s => { const k = fn(s); c[k] = (c[k] || 0) + 1; });
+  return c;
+}
+
+function drawFilters() {
+  const shops = data.shops;
+  const r = $('regions'); r.innerHTML = '';
+  r.append(chip('すべて', region === 'すべて', () => { region = 'すべて'; pref = 'すべて'; render(); }, shops.length));
+  Object.entries(REGIONS).forEach(([name, prefs]) => {
+    const n = shops.filter(s => prefs.includes(s.pref)).length;
+    r.append(chip(name, region === name, () => { region = name; pref = 'すべて'; render(); }, n));
+  });
+
+  const p = $('prefs'); p.innerHTML = '';
+  if (region === 'すべて') { p.hidden = true; }
+  else {
+    p.hidden = false;
+    const byPref = countBy(shops, s => s.pref);
+    p.append(chip(region + 'ぜんぶ', pref === 'すべて', () => { pref = 'すべて'; render(); }));
+    REGIONS[region].forEach(name => {
+      p.append(chip(shortPref(name), pref === name, () => { pref = name; render(); }, byPref[name] || 0));
+    });
+  }
+
+  const st = $('states'); st.innerHTML = '';
+  STATES.forEach(([key, label]) => st.append(chip(label, state === key, () => { state = key; render(); })));
+}
+
+function matches(s) {
+  if (pref !== 'すべて') { if (s.pref !== pref) return false; }
+  else if (region !== 'すべて' && !REGIONS[region].includes(s.pref)) return false;
+  if (state !== 'all' && (s.status || '不明') !== state) return false;
+  const words = $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = [s.name, s.kind, s.pref, s.city, s.area, s.station, s.address, s.cats, (s.cat_names || []).join(' ')].join(' ').toLowerCase();
+  return words.every(w => hay.includes(w));
+}
+
+function card(s) {
+  const [cls, label] = STATE_LABEL[s.status] || STATE_LABEL['不明'];
+  const where = [s.city, s.station ? s.station + ' 近く' : ''].filter(Boolean).join('・');
+  const names = (s.cat_names || []).length ? `<b>${esc(s.cat_names.join('、'))}</b>　` : '';
+  const mapQ = encodeURIComponent([s.name, s.address || s.city || s.pref].filter(Boolean).join(' '));
+  const sources = (s.sources || []).map(src => {
+    const u = safeUrl(src.url);
+    const t = esc(src.title || src.url || '出典');
+    const d = src.date ? `（${fmtMonth(src.date)}）` : '';
+    return `<li>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>` : t}${d}</li>`;
+  }).join('');
+  return `
+  <article class="card ${s.status === '過去' ? 'is-past' : ''}">
+    <div class="meta">
+      <span class="tag place">${esc(shortPref(s.pref || ''))}</span>
+      <span class="tag ${cls}">${label}</span>
+      ${s.kind ? `<span class="tag kind">${esc(s.kind)}</span>` : ''}
+    </div>
+    <h2 class="name">${esc(s.name)}</h2>
+    ${where ? `<p class="where">${esc(where)}</p>` : ''}
+    ${s.cats || names ? `<div class="cat">${names}${esc(s.cats || '')}</div>` : ''}
+    ${s.last_seen ? `<p class="seen">猫の様子が確認できた一番新しい時期：${fmtMonth(s.last_seen)}</p>` : ''}
+    ${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}
+    <div class="foot">
+      <ul class="sources">${sources ? '<li>出典</li>' + sources : ''}</ul>
+      <a class="map" href="https://www.google.com/maps/search/?api=1&query=${mapQ}" target="_blank" rel="noopener noreferrer">地図で開く ↗</a>
+    </div>
+  </article>`;
+}
+
+function render() {
+  drawFilters();
+  const list = data.shops.filter(matches);
+  $('count').textContent = data.shops.length ? `${list.length} 軒を表示中（全 ${data.shops.length} 軒）` : '';
+  if (!data.shops.length) {
+    $('list').innerHTML = '<div class="empty">まだ登録されたお店はありません。<br>地域を調べるたびに、ここに増えていきます。</div>';
+  } else if (!list.length) {
+    $('list').innerHTML = '<div class="empty">条件に合うお店がありません。<br>地方や言葉を変えてみてください。</div>';
+  } else {
+    $('list').innerHTML = list.map(card).join('');
+  }
+}
+
+function drawLog() {
+  const areas = (data.areas || []).slice().sort((a, b) => String(b.checked).localeCompare(String(a.checked)));
+  if (!areas.length) return;
+  $('logBox').hidden = false;
+  $('logBody').innerHTML = areas.map(a =>
+    `<tr><td>${esc([shortPref(a.pref || ''), a.name].filter(Boolean).join(' '))}</td><td>${esc(a.checked || '')}</td><td>${esc(a.found ?? '')}</td></tr>`
+  ).join('');
+}
+
+$('q').addEventListener('input', render);
+
+fetch('shops.json', { cache: 'no-cache' })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(j => {
+    data = j;
+    const order = Object.values(REGIONS).flat();
+    const rank = p => { const i = order.indexOf(p); return i < 0 ? 99 : i; };
+    data.shops = (j.shops || []).slice().sort((a, b) => rank(a.pref) - rank(b.pref) || (a.city || '').localeCompare(b.city || '', 'ja') || (a.name || '').localeCompare(b.name || '', 'ja'));
+    if (j.updated) $('updated').textContent = `最終更新：${j.updated}`;
+    drawLog();
+    render();
+  })
+  .catch(() => { $('list').innerHTML = '<div class="empty">お店の一覧を読み込めませんでした。少し待ってから開き直してください。</div>'; drawFilters(); });
+</script>
+</body>
+</html>
