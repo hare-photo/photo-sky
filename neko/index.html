@@ -10,8 +10,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
-/* 配置：見出し → 探す（言葉・地方・都道府県・状態）→ お店のカード → 調べた地域の記録 */
+/* 配置：見出し → 一覧／地図の切り替え → 探す（言葉・地方・都道府県・状態）→（地図）→ お店のカード → 調べた地域の記録 */
 :root {
   --bg: #f6f1ea;
   --surface: #ffffff;
@@ -113,6 +115,19 @@ details.log summary { cursor: pointer; font-weight: 700; font-size: .9rem; }
 .log th, .log td { text-align: left; padding: 6px 4px; border-top: 1px solid var(--line); }
 .log th { color: var(--muted); font-weight: 500; }
 .updated { color: var(--muted); font-size: .75rem; text-align: center; margin-top: 18px; }
+
+.views { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-top: 14px; }
+.views button { font: inherit; font-size: .9rem; font-weight: 700; padding: 8px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; }
+.views button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+#mapBox { margin-top: 12px; }
+#map { height: min(58vh, 460px); border-radius: var(--radius); border: 1px solid var(--line); background: var(--accent-soft); z-index: 0; }
+.maphint { color: var(--muted); font-size: .78rem; margin: 6px 2px 0; }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--surface); color: var(--ink); }
+.leaflet-popup-content { font-family: var(--font-body); margin: 10px 12px; }
+.pop b { font-family: var(--font-display); font-size: .95rem; display: block; margin-bottom: 2px; }
+.pop span { font-size: .75rem; color: var(--muted); display: block; margin-bottom: 6px; }
+.pop button { font: inherit; font-size: .78rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); border: 0; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.card.flash { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -122,12 +137,22 @@ details.log summary { cursor: pointer; font-weight: 700; font-size: .9rem; }
     <p class="lead">口コミやお店の発信から、猫がいると書かれたお店を出典つきで集めています。</p>
   </header>
 
+  <div class="views" role="group" aria-label="表示のしかた">
+    <button type="button" id="vList" aria-pressed="true">一覧で見る</button>
+    <button type="button" id="vMap" aria-pressed="false">地図で選ぶ</button>
+  </div>
+
   <div class="search">
     <input id="q" type="search" placeholder="店名・地名・駅・猫の名前" aria-label="言葉で探す">
   </div>
   <div class="chips" id="regions" role="group" aria-label="地方"></div>
   <div class="chips sub" id="prefs" role="group" aria-label="都道府県" hidden></div>
   <div class="chips sub" id="states" role="group" aria-label="猫の状態"></div>
+
+  <div id="mapBox" hidden>
+    <div id="map" aria-label="お店の地図"></div>
+    <p class="maphint" id="mapHint"></p>
+  </div>
 
   <p class="count" id="count"></p>
   <div id="list"></div>
@@ -232,7 +257,7 @@ function card(s) {
     return `<li>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>` : t}${d}</li>`;
   }).join('');
   return `
-  <article class="card ${s.status === '過去' ? 'is-past' : ''}">
+  <article class="card ${s.status === '過去' ? 'is-past' : ''}" id="shop-${esc(s.id)}">
     <div class="meta">
       <span class="tag place">${esc(shortPref(s.pref || ''))}</span>
       <span class="tag ${cls}">${label}</span>
@@ -250,14 +275,82 @@ function card(s) {
   </article>`;
 }
 
-function render() {
-  drawFilters();
-  const list = data.shops.filter(matches);
-  $('count').textContent = data.shops.length ? `${list.length} 軒を表示中（全 ${data.shops.length} 軒）` : '';
+/* ---- 地図 ---- */
+let view = 'list', map = null, layer = null, fitKey = '';
+const hasPos = s => typeof s.lat === 'number' && typeof s.lng === 'number';
+const PIN = { '現役': '--good', '過去': '--past', '不明': '--unknown' };
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+function setupMap() {
+  if (map || !window.L) return;
+  map = L.map('map', { zoomControl: true, attributionControl: true }).setView([36.2, 137.8], 5);
+  L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+    maxZoom: 18, attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>'
+  }).addTo(map);
+  layer = L.layerGroup().addTo(map);
+  map.on('moveend', () => { if (view === 'map') render(true); });
+}
+
+function drawPins(list) {
+  if (!map) return;
+  layer.clearLayers();
+  const pts = [];
+  list.filter(hasPos).forEach(s => {
+    const color = cssVar(PIN[s.status] || PIN['不明']);
+    const m = L.circleMarker([s.lat, s.lng], { radius: 9, weight: 2, color: '#fff', fillColor: color, fillOpacity: .95 });
+    const label = (STATE_LABEL[s.status] || STATE_LABEL['不明'])[1];
+    m.bindPopup(`<div class="pop"><b>${esc(s.name)}</b><span>${esc(label)}${s.kind ? '・' + esc(s.kind) : ''}</span><button type="button" data-go="${esc(s.id)}">くわしく見る ↓</button></div>`);
+    m.addTo(layer);
+    pts.push([s.lat, s.lng]);
+  });
+  // 絞り込みを変えたときだけ、表示範囲をピンに合わせる
+  const key = [region, pref, state, $('q').value].join('|');
+  if (key !== fitKey) {
+    fitKey = key;
+    if (pts.length === 1) map.setView(pts[0], 14);
+    else if (pts.length > 1) map.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
+  }
+}
+
+function setView(v) {
+  view = v;
+  $('vList').setAttribute('aria-pressed', v === 'list');
+  $('vMap').setAttribute('aria-pressed', v === 'map');
+  $('mapBox').hidden = v !== 'map';
+  if (v === 'map') { setupMap(); if (map) { map.invalidateSize(); fitKey = ''; } }
+  render();
+}
+
+document.addEventListener('click', e => {
+  const id = e.target.closest('[data-go]')?.dataset.go;
+  if (!id) return;
+  const el = document.getElementById('shop-' + id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600);
+});
+
+function render(fromMap) {
+  if (!fromMap) drawFilters();
+  let list = data.shops.filter(matches);
+  const all = list.length;
+  if (view === 'map' && map) {
+    if (!fromMap) drawPins(list);
+    const b = map.getBounds();
+    const noPos = list.filter(s => !hasPos(s)).length;
+    list = list.filter(s => hasPos(s) && b.contains([s.lat, s.lng]));
+    $('mapHint').textContent = '地図を動かすと、見えている範囲のお店だけが下に並びます。ピンを押すと店名が出ます。' +
+      (noPos ? `（住所が分からないため地図に出ていないお店：${noPos} 軒）` : '');
+    $('count').textContent = data.shops.length ? `地図の範囲に ${list.length} 軒（条件に合うお店 ${all} 軒）` : '';
+  } else {
+    $('count').textContent = data.shops.length ? `${list.length} 軒を表示中（全 ${data.shops.length} 軒）` : '';
+  }
   if (!data.shops.length) {
     $('list').innerHTML = '<div class="empty">まだ登録されたお店はありません。<br>地域を調べるたびに、ここに増えていきます。</div>';
   } else if (!list.length) {
-    $('list').innerHTML = '<div class="empty">条件に合うお店がありません。<br>地方や言葉を変えてみてください。</div>';
+    $('list').innerHTML = view === 'map'
+      ? '<div class="empty">地図の範囲にお店がありません。<br>地図を動かすか、縮めてみてください。</div>'
+      : '<div class="empty">条件に合うお店がありません。<br>地方や言葉を変えてみてください。</div>';
   } else {
     $('list').innerHTML = list.map(card).join('');
   }
@@ -272,7 +365,9 @@ function drawLog() {
   ).join('');
 }
 
-$('q').addEventListener('input', render);
+$('q').addEventListener('input', () => render());
+$('vList').addEventListener('click', () => setView('list'));
+$('vMap').addEventListener('click', () => setView('map'));
 
 fetch('shops.json', { cache: 'no-cache' })
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
