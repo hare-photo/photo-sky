@@ -2,6 +2,6 @@
 
 地名を入れると、その場所の雲の量（上層・中層・下層）と、撮影向けの光の読みを表示するページです。
 
-- 公開ページ: https://fy-photo.github.io/photo-sky/
+- 公開ページ: https://hare-photo.github.io/photo-sky/
 - データ: 気象庁の数値予報（MSM・GSM）を Open-Meteo の気象庁専用窓口から取得
 - 元のプログラムと判定ルールは非公開の保管場所で管理しています。このページは `web/index.html` の写しです。
