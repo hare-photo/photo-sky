@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>撮影空模様</title>
-<meta name="description" content="撮影向けの雲量（高い空・中くらい・低い空）、マジックアワー、星空の暗い時間をまとめて確認できる天気ページ">
+<meta name="description" content="撮影向けの雲量（上層・中層・下層）、降水確率、マジックアワー、星空の暗い時間をまとめて確認できる天気ページ">
 <meta name="theme-color" content="#eef2f6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1520" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap">
 <style>
-/* 配置：上に「場所と日付」→ 日ごとのカード（総合判定 → マジックアワー → 4つの時間帯 → 星空 → 空のタイムライン） */
+/* 配置：場所と期間 →「選んだ時間」の大きなカード → 時間ごとの横並び → 日ごとの一覧（押すと詳しく） */
 :root {
   --bg: #eef2f6;
   --surface: #ffffff;
@@ -32,9 +32,9 @@
   --warn: #a3401f;
   --warn-soft: #f7e0d6;
   --rain: #3d6aa8;
-  --cloud-high: #8fb0d6;    /* 高い空の薄い雲 */
-  --cloud-mid: #6b829c;
-  --cloud-low: #3a4756;     /* 低い空の厚い雲 */
+  --cloud-high: #8fb0d6;    /* 上層：高い空の薄い雲 */
+  --cloud-mid: #6b829c;     /* 中層 */
+  --cloud-low: #3a4756;     /* 下層：低い空の厚い雲 */
   --cloud-all: #18222e;
   --cell-empty: #e4eaf0;
   --sky-day: #cfe3f5;
@@ -70,28 +70,24 @@
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body {
-  margin: 0; background: var(--bg); color: var(--ink);
-  font-family: var(--font-body); font-size: 15px; line-height: 1.6;
-}
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.6; }
 [hidden] { display: none !important; }
 .wrap {
   max-width: 780px; margin: 0 auto;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
   padding-block: 18px 48px;
-  display: grid; gap: 18px;
+  display: grid; gap: 16px;
 }
+.wrap > * { min-width: 0; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 header h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.45rem; margin: 0; letter-spacing: .02em; }
 header p { margin: 0; color: var(--muted); font-size: .82rem; }
 .install { font-size: .8rem; padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
+svg.g { width: 28px; height: 28px; flex: none; }
 
 /* 検索 */
-form.search {
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 14px; display: grid; gap: 12px;
-}
+form.search { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 12px; }
 .row { display: flex; gap: 8px; }
 .row input[type="text"] { flex: 1; min-width: 0; }
 select, input[type="text"], input[type="date"] {
@@ -103,10 +99,7 @@ select, input[type="text"], input[type="date"] {
 .free { display: grid; gap: 4px; }
 .sep { border-top: 1px dashed var(--line); }
 input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-button {
-  font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line);
-  background: var(--surface); color: var(--ink); padding: 8px 14px;
-}
+button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 14px; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 700; padding: 10px 18px; }
 .days { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .days button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 700; }
@@ -129,6 +122,45 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .favbtn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 700; }
 .alts { display: flex; flex-wrap: wrap; gap: 6px; font-size: .8rem; color: var(--muted); align-items: center; margin-top: 8px; }
 .alts button { font-size: .8rem; padding: 2px 10px; border-radius: 999px; }
+.ref { font-size: .68rem; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; white-space: nowrap; }
+
+/* 選んだ時間の大きなカード */
+.hero { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; }
+.hero-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.hero-top h3 { margin: 0; font-family: var(--font-display); font-size: 1.05rem; }
+.hero-top .phase { font-size: .8rem; color: var(--muted); }
+.backnow { font-size: .78rem; padding: 3px 10px; border-radius: 999px; }
+.hero-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+.hero-main svg.g { width: 56px; height: 56px; }
+.hero-wx { display: grid; }
+.hero-wx b { font-size: 1.1rem; }
+.hero-wx span { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.hero-temp { font-family: var(--font-display); font-size: 2.4rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px; align-items: start; }
+@media (max-width: 480px) { .hero-grid { grid-template-columns: minmax(0, 1fr); } }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.stat { background: var(--bg); border-radius: 10px; padding: 6px 8px; display: grid; }
+.stat span { font-size: .7rem; color: var(--muted); }
+.stat b { font-family: var(--font-display); font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.memo { font-size: .88rem; }
+.memo.good { color: var(--good); font-weight: 700; }
+.memo.warn { color: var(--warn); font-weight: 700; }
+.nextline { font-size: .82rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.nextline b { color: var(--ink); font-weight: 500; }
+
+/* 時間ごとの横並び */
+.hours { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 0 10px; display: grid; gap: 8px; }
+.hours .jump { padding: 0 14px; }
+.hours .jump button { font-size: .78rem; padding: 3px 10px; border-radius: 999px; }
+.hscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; display: flex; gap: 4px; padding: 2px 14px 6px; scroll-snap-type: x proximity; }
+.hitem { flex: none; width: 58px; border: 1px solid transparent; border-radius: 12px; padding: 6px 2px 6px; display: grid; justify-items: center; gap: 2px; background: transparent; scroll-snap-align: start; font-variant-numeric: tabular-nums; }
+.hitem[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.hitem .t { font-size: .72rem; color: var(--muted); }
+.hitem .d { font-size: .62rem; color: var(--accent); font-weight: 700; height: 1em; line-height: 1; }
+.hitem .temp { font-weight: 700; font-size: .92rem; }
+.hitem .c { font-size: .72rem; }
+.hitem .p { font-size: .7rem; color: var(--rain); }
+.hitem .bar { width: 36px; height: 4px; border-radius: 2px; }
 
 /* 雲の層の見かた */
 details.guide { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; }
@@ -140,22 +172,32 @@ details.guide summary { cursor: pointer; font-weight: 700; font-size: .9rem; }
 .guide-list b { display: block; }
 .guide-list span { color: var(--muted); }
 
-/* 日ごとのカード */
-.day { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 16px; min-width: 0; }
-.day > * { min-width: 0; }
-.day-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; align-items: baseline; }
-.day-head h3 { font-family: var(--font-display); font-size: 1.15rem; margin: 0; }
-.sun { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; }
+/* 日ごとの一覧 */
+.list-title { font-family: var(--font-display); font-size: 1rem; margin: 4px 0 0; }
+details.day { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+details.day > summary { list-style: none; cursor: pointer; padding: 10px 14px; display: grid; grid-template-columns: 6.2em 28px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; }
+details.day > summary::-webkit-details-marker { display: none; }
+details.day[open] > summary { border-bottom: 1px solid var(--line); }
+.dr-date { font-weight: 700; font-size: .9rem; white-space: nowrap; }
+.dr-mid { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; font-size: .82rem; min-width: 0; }
+.dr-mid .w { font-weight: 700; font-size: .88rem; }
+.dr-mid .p { color: var(--rain); font-variant-numeric: tabular-nums; }
+.dr-mid .ss { color: var(--muted); font-variant-numeric: tabular-nums; }
+.dr-temp { font-variant-numeric: tabular-nums; font-size: .88rem; white-space: nowrap; text-align: right; }
+.dr-temp .lo { color: var(--muted); }
+.dr-pill { grid-column: 3 / 5; justify-self: start; }
+.day-body { padding: 14px; display: grid; gap: 16px; }
+.day-body > * { min-width: 0; }
+.sun { display: flex; flex-wrap: wrap; gap: 4px 14px; font-variant-numeric: tabular-nums; font-size: .9rem; }
 .sun b { color: var(--accent); font-weight: 700; }
 .section-title { font-size: .78rem; color: var(--muted); font-weight: 700; letter-spacing: .06em; margin: 0 0 6px; }
 .verdict { display: grid; gap: 8px; }
 .verdict p { margin: 0; }
-.pill { justify-self: start; font-size: .78rem; font-weight: 700; letter-spacing: .04em; padding: 2px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.pill { justify-self: start; font-size: .74rem; font-weight: 700; letter-spacing: .04em; padding: 1px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
 .pill.good { background: var(--good-soft); color: var(--good); }
 .pill.warn { background: var(--warn-soft); color: var(--warn); }
 .pill.rain { background: var(--cell-empty); color: var(--rain); }
 
-/* マジックアワー・星空 */
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 560px) { .pair { grid-template-columns: minmax(0, 1fr); } }
 .tile { border-radius: 12px; padding: 10px 12px; background: var(--bg); display: grid; gap: 4px; min-width: 0; align-content: start; }
@@ -171,23 +213,21 @@ details.guide summary { cursor: pointer; font-weight: 700; font-size: .9rem; }
 .kv .cl { color: var(--muted); font-size: .75rem; margin-left: 4px; }
 .note { font-size: .78rem; color: var(--muted); }
 
-/* 4つの時間帯 */
 .slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 640px) { .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.slot { border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.slot { border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: grid; gap: 8px; align-content: start; min-width: 0; cursor: pointer; text-align: left; background: var(--surface); }
 .slot.is-good { border-color: var(--good); }
 .slot.is-warn { border-color: var(--warn); }
 .slot-time { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .slot-wx { font-weight: 700; display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
 .slot-wx .total { font-family: var(--font-display); font-size: 1.35rem; font-variant-numeric: tabular-nums; }
 .skybox { display: grid; gap: 2px; border-radius: 8px; overflow: hidden; }
-.skybox div { display: flex; justify-content: space-between; padding: 2px 8px; font-size: .72rem; font-variant-numeric: tabular-nums; }
+.skybox div { display: flex; justify-content: space-between; padding: 2px 8px; font-size: .74rem; font-variant-numeric: tabular-nums; }
 .slot-meta { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .slot-memo { font-size: .82rem; line-height: 1.45; }
 .slot.is-good .slot-memo { color: var(--good); font-weight: 700; }
 .slot.is-warn .slot-memo { color: var(--warn); font-weight: 700; }
 
-/* 空のタイムライン */
 .tl-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
 table.tl { border-collapse: separate; border-spacing: 2px; font-size: .7rem; font-variant-numeric: tabular-nums; }
 table.tl th { font-weight: 500; color: var(--muted); padding: 0 6px 0 0; white-space: nowrap; text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; }
@@ -195,16 +235,14 @@ table.tl thead td { text-align: center; color: var(--muted); padding: 0; }
 table.tl thead td.datecell { text-align: left; font-weight: 700; color: var(--ink); }
 table.tl td { width: 28px; min-width: 28px; height: 22px; border-radius: 4px; text-align: center; cursor: pointer; }
 table.tl td.now { box-shadow: inset 0 0 0 2px var(--accent); }
-table.tl td.sel { box-shadow: inset 0 0 0 2px var(--ink); }
 table.tl td.rain { color: var(--rain); font-weight: 700; }
-.tl-detail { margin-top: 8px; font-size: .84rem; background: var(--bg); border-radius: 10px; padding: 8px 12px; font-variant-numeric: tabular-nums; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .72rem; color: var(--muted); margin-top: 6px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 
 footer { font-size: .75rem; color: var(--muted); display: grid; gap: 4px; }
 footer a { color: inherit; }
 @media (prefers-reduced-motion: no-preference) {
-  .day { animation: rise .35s ease-out both; }
+  .hero, details.day { animation: rise .35s ease-out both; }
   @keyframes rise { from { transform: translateY(6px); opacity: .6; } to { transform: none; opacity: 1; } }
 }
 </style>
@@ -214,7 +252,7 @@ footer a { color: inherit; }
   <header>
     <div>
       <h1>撮影空模様</h1>
-      <p>雲の層・マジックアワー・星空の暗い時間を、場所ごとに。</p>
+      <p>雲の層・降水確率・マジックアワー・星空を、場所ごとに。</p>
     </div>
     <button type="button" class="install" id="install" hidden>アプリとして追加</button>
   </header>
@@ -237,10 +275,10 @@ footer a { color: inherit; }
       </label>
     </div>
     <div class="sep"></div>
-    <div class="days" role="group" aria-label="日付">
-      <button type="button" id="d-2" data-mode="two" aria-pressed="true">今日と明日</button>
-      <button type="button" id="d-today" data-mode="today" aria-pressed="false">今日</button>
-      <button type="button" id="d-tomorrow" data-mode="tomorrow" aria-pressed="false">明日</button>
+    <div class="days" role="group" aria-label="表示する期間">
+      <button type="button" data-mode="two" aria-pressed="true">今日・明日</button>
+      <button type="button" data-mode="week" aria-pressed="false">1週間</button>
+      <button type="button" data-mode="fortnight" aria-pressed="false">2週間</button>
       <input type="date" id="date" aria-label="日付を選ぶ">
     </div>
     <div class="chips fav" id="favs" hidden></div>
@@ -251,7 +289,7 @@ footer a { color: inherit; }
 
   <div class="empty" id="empty">
     <b>場所を選んでください。</b><br>
-    「現在地で調べる」を押すか、スポット名で探すか、都道府県と市区町村を選ぶと、雲の層・マジックアワー・星空の暗い時間が出ます。
+    「現在地で調べる」を押すか、スポット名で探すか、都道府県と市区町村を選ぶと、いまの空模様と、日ごとの雲の層・降水確率・マジックアワー・星空の暗い時間が出ます。
   </div>
 
   <section id="result" hidden>
@@ -263,10 +301,17 @@ footer a { color: inherit; }
     <div class="alts" id="alts" hidden></div>
   </section>
 
+  <section class="hero" id="hero" hidden></section>
+
+  <section class="hours" id="hours" hidden>
+    <div class="chips jump" id="jump"></div>
+    <div class="hscroll" id="hscroll" role="list" aria-label="時間ごとの予報"></div>
+  </section>
+
   <details class="guide" id="guide">
-    <summary>雲の層の見かた（高い空・中くらい・低い空）</summary>
+    <summary>雲の層の見かた（上層・中層・下層）</summary>
     <div class="guide-body">
-      <svg viewBox="0 0 130 150" role="img" aria-label="空の断面図。上から高い空、中くらい、低い空">
+      <svg viewBox="0 0 130 150" role="img" aria-label="空の断面図。上から上層、中層、下層">
         <rect x="0" y="0" width="130" height="150" rx="10" fill="var(--sky-day)"/>
         <rect x="0" y="0" width="130" height="46" rx="10" fill="var(--cloud-high)" opacity=".35"/>
         <rect x="0" y="50" width="130" height="46" fill="var(--cloud-mid)" opacity=".35"/>
@@ -276,23 +321,25 @@ footer a { color: inherit; }
         <g fill="var(--surface)" opacity=".9"><circle cx="30" cy="74" r="7"/><circle cx="42" cy="72" r="8"/><circle cx="54" cy="75" r="6"/><circle cx="82" cy="70" r="6"/><circle cx="93" cy="68" r="7"/><circle cx="104" cy="71" r="5"/></g>
         <g fill="var(--cloud-low)"><ellipse cx="40" cy="120" rx="34" ry="11"/><ellipse cx="92" cy="122" rx="36" ry="12"/></g>
         <rect x="0" y="138" width="130" height="12" fill="var(--muted)" opacity=".5"/>
-        <text x="124" y="14" text-anchor="end" font-size="9" fill="var(--ink)">高い空</text>
-        <text x="124" y="62" text-anchor="end" font-size="9" fill="var(--ink)">中くらい</text>
-        <text x="124" y="110" text-anchor="end" font-size="9" fill="var(--surface)">低い空</text>
+        <text x="124" y="14" text-anchor="end" font-size="9" fill="var(--ink)">上層</text>
+        <text x="124" y="62" text-anchor="end" font-size="9" fill="var(--ink)">中層</text>
+        <text x="124" y="110" text-anchor="end" font-size="9" fill="var(--surface)">下層</text>
       </svg>
       <div class="guide-list">
-        <div><b>高い空の雲（上層・およそ5,000m以上）</b><span>すじ雲・うろこ雲のような薄い雲。下の雲が少ないときは、光を広げてドラマチックな斜光・夕焼けになりやすい。</span></div>
-        <div><b>中くらいの雲（中層・およそ2,000〜7,000m）</b><span>ひつじ雲・おぼろ雲など。</span></div>
-        <div><b>低い空の雲（下層・地上〜およそ2,000m）</b><span>くもり空の厚い雲や霧。多いと太陽が遮られやすい。</span></div>
+        <div><b>上層の雲（高い空・およそ5,000m以上）</b><span>すじ雲・うろこ雲のような薄い雲。下層が少ないときは、光を広げてドラマチックな斜光・夕焼けになりやすい。</span></div>
+        <div><b>中層の雲（およそ2,000〜7,000m）</b><span>ひつじ雲・おぼろ雲など。</span></div>
+        <div><b>下層の雲（低い空・地上〜およそ2,000m）</b><span>くもり空の厚い雲や霧。多いと太陽が遮られやすい。</span></div>
       </div>
     </div>
   </details>
 
-  <div id="days" style="display:grid;gap:16px"></div>
+  <h3 class="list-title" id="listTitle" hidden>日ごとの予報</h3>
+  <div id="days" style="display:grid;gap:10px"></div>
 
   <footer>
-    <span>雲・天気：気象庁の数値予報（MSM・GSM）を Open-Meteo の気象庁専用窓口から取得。予報はおよそ10日先まで。</span>
-    <span>マジックアワー：ゴールデンアワー＝太陽が地平線の上6度〜下4度、ブルーアワー＝下4度〜下6度。星空の暗い時間＝太陽が地平線の下18度より低い時間（天文薄明が終わってから始まるまで）。太陽と月の計算は SunCalc を使用。山や建物の影は考えていません。</span>
+    <span>雲・天気・気温・風：気象庁の数値予報（MSM・GSM）を Open-Meteo の気象庁専用窓口から取得（およそ10日先まで）。それより先は欧州中期予報センター（ECMWF）の予報で補い「参考」と表示。</span>
+    <span>降水確率：気象庁の窓口では配信されていないため、欧州中期予報センター（ECMWF）の予報から。</span>
+    <span>マジックアワー：ゴールデンアワー＝太陽が地平線の上6度〜下4度、ブルーアワー＝下4度〜下6度。星空の暗い時間＝太陽が地平線の下18度より低い時間。太陽と月の計算は SunCalc。山や建物の影は考えていません。</span>
     <span>スポット検索：<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>（Nominatim）。市区町村の一覧：Geolonia 住所データ。</span>
     <span>お気に入りと最近見た場所は、この端末のこのブラウザの中だけに保存されます。</span>
   </footer>
@@ -325,6 +372,14 @@ function layerJudge(r) {
   if (r.low <= 20 && r.high >= 30 && r.high <= 70) return "good";
   return null;
 }
+// 1時間ぶんの光のメモ（ルール3・4）
+function hourMemo(r) {
+  if (r.rain) return { text: CLOUD_BANDS[3].memo, judge: null };
+  const j = layerJudge(r);
+  if (j === "warn") return { text: "注意：" + LAYER_WARN.short, judge: j };
+  if (j === "good") return { text: "好条件：" + LAYER_GOOD.short, judge: j };
+  return { text: cloudBand(r.cloud).memo, judge: null };
+}
 
 const RAIN_CODES = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99];
 const SNOW_CODES = [71, 73, 75, 77, 85, 86];
@@ -343,6 +398,38 @@ function weatherName(code, cloud) {
 }
 
 // ================================================================
+// 天気の絵
+// ================================================================
+const CLOUD = "M7 19h10a4 4 0 0 0 .6-7.96A5.5 5.5 0 0 0 7.2 10.1 4.5 4.5 0 0 0 7 19z";
+const GLYPHS = {
+  sun: `<circle cx="12" cy="12" r="4.5" fill="var(--sky-gold)"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7" stroke="var(--sky-gold)" stroke-width="2" stroke-linecap="round"/>`,
+  moon: `<path d="M15 3.5a8.5 8.5 0 1 0 5.5 14.6A7 7 0 0 1 15 3.5z" fill="var(--moon)"/>`,
+  partly: `<circle cx="9" cy="8.5" r="3.8" fill="var(--sky-gold)"/><path d="${CLOUD}" transform="translate(1.5 1)" fill="var(--cloud-high)"/>`,
+  partlyNight: `<path d="M10 3.2a5 5 0 1 0 3.6 8.4A4.2 4.2 0 0 1 10 3.2z" fill="var(--moon)"/><path d="${CLOUD}" transform="translate(1.5 1)" fill="var(--cloud-high)"/>`,
+  cloud: `<path d="${CLOUD}" fill="var(--cloud-mid)"/>`,
+  rain: `<path d="${CLOUD}" transform="translate(0 -3)" fill="var(--cloud-mid)"/><path d="M8.5 18.5l-1.2 3M12.5 18.5l-1.2 3M16.5 18.5l-1.2 3" stroke="var(--rain)" stroke-width="2" stroke-linecap="round"/>`,
+  snow: `<path d="${CLOUD}" transform="translate(0 -3)" fill="var(--cloud-mid)"/><g fill="var(--rain)"><circle cx="8" cy="20" r="1.3"/><circle cx="12" cy="21.5" r="1.3"/><circle cx="16" cy="20" r="1.3"/></g>`,
+  fog: `<path d="M4 9h16M3 13h18M5 17h14" stroke="var(--cloud-mid)" stroke-width="2.2" stroke-linecap="round"/>`,
+  thunder: `<path d="${CLOUD}" transform="translate(0 -3)" fill="var(--cloud-low)"/><path d="M12.5 15l-2.5 4h3l-2 4" stroke="var(--sky-gold)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+};
+function glyphKind(r, night) {
+  if (r.code >= 95) return "thunder";
+  if (SNOW_CODES.includes(r.code)) return "snow";
+  if (r.rain) return "rain";
+  if (r.code === 45 || r.code === 48) return "fog";
+  if (r.cloud < 30) return night ? "moon" : "sun";
+  if (r.cloud < 70) return night ? "partlyNight" : "partly";
+  return "cloud";
+}
+function glyph(kind, label) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "g");
+  s.setAttribute("role", "img"); s.setAttribute("aria-label", label || "");
+  s.innerHTML = GLYPHS[kind] || GLYPHS.cloud;  // 中身はこのページで決めた絵だけ
+  return s;
+}
+
+// ================================================================
 // 日付・時刻（いつも日本時間で扱う）
 // ================================================================
 const JST = "Asia/Tokyo";
@@ -354,8 +441,12 @@ const jstHourKey = (d) => {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: JST, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false }).formatToParts(d).map((x) => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day}T${p.hour === "24" ? "00" : p.hour}`;
 };
+const keyOfHour = (iso, h) => `${iso}T${String(h).padStart(2, "0")}`;
+const keyToDate = (k) => jstDate(k.slice(0, 10), +k.slice(11, 13), 30);
+const addHourKey = (k, n) => jstHourKey(new Date(jstDate(k.slice(0, 10), +k.slice(11, 13)).getTime() + n * 3600000));
 const WEEK = "日月火水木金土";
 const dayLabel = (iso) => `${+iso.slice(5, 7)}月${+iso.slice(8)}日（${WEEK[new Date(iso + "T12:00:00Z").getUTCDay()]}）`;
+const shortDay = (iso) => `${+iso.slice(5, 7)}/${+iso.slice(8)}（${WEEK[new Date(iso + "T12:00:00Z").getUTCDay()]}）`;
 
 // ================================================================
 // 太陽と月
@@ -367,9 +458,14 @@ SunCalc.addTime(-4, "blueEnd", "blueStart");
 const DEG = 180 / Math.PI;
 const sunAlt = (d, lat, lon) => SunCalc.getPosition(d, lat, lon).altitude * DEG;
 const moonAlt = (d, lat, lon) => SunCalc.getMoonPosition(d, lat, lon).altitude * DEG;
-
-function sunTimes(iso, lat, lon) { return SunCalc.getTimes(jstDate(iso, 12), lat, lon); }
-
+const sunTimes = (iso, lat, lon) => SunCalc.getTimes(jstDate(iso, 12), lat, lon);
+function skyPhase(alt) {
+  if (alt > 6) return ["--sky-day", "昼"];
+  if (alt > -4) return ["--sky-gold", "ゴールデンアワー"];
+  if (alt > -6) return ["--sky-blue", "ブルーアワー"];
+  if (alt > -18) return ["--sky-twi", "薄明"];
+  return ["--sky-night", "暗い夜"];
+}
 function moonPhaseName(phase) {
   if (phase < 0.03 || phase > 0.97) return "新月ごろ";
   if (phase < 0.22) return "三日月ごろ";
@@ -380,13 +476,10 @@ function moonPhaseName(phase) {
   if (phase < 0.78) return "下弦ごろ";
   return "下弦〜新月";
 }
-
-// その日の夜（夕方の天文薄明の終わり 〜 翌朝の天文薄明の始まり）
 function nightInfo(iso, lat, lon) {
   const t0 = sunTimes(iso, lat, lon), t1 = sunTimes(addDays(iso, 1), lat, lon);
   const darkStart = t0.night, darkEnd = t1.nightEnd;
   const ill = SunCalc.getMoonIllumination(jstDate(iso, 22));
-  // 月が地平線の上にいる時間を、10分きざみで調べる（夕方16時〜翌朝8時）
   const from = jstDate(iso, 16).getTime(), to = jstDate(addDays(iso, 1), 8).getTime();
   const step = 10 * 60000;
   let rise = null, set = null, prev = moonAlt(new Date(from), lat, lon) > 0;
@@ -397,7 +490,7 @@ function nightInfo(iso, lat, lon) {
     if (!up && prev && !set) set = new Date(t);
     prev = up;
   }
-  // 月明かりのない暗い時間（暗い時間のうち、月が沈んでいるところ）
+  const upAtEnd = prev;
   const moonless = [];
   if (!isNaN(darkStart) && !isNaN(darkEnd)) {
     let segStart = null;
@@ -411,7 +504,6 @@ function nightInfo(iso, lat, lon) {
       }
     }
   }
-  const upAtEnd = prev;
   return { darkStart, darkEnd, rise, set, upAtStart, upAtEnd, fraction: ill.fraction, phase: ill.phase, moonless };
 }
 
@@ -427,7 +519,6 @@ async function getJSON(url, params) {
   return res.json();
 }
 
-// スポット名・駅名：OpenStreetMap（Nominatim）→ 見つからなければ Open-Meteo の地名検索
 async function findPlaces(text) {
   const q = text.trim();
   try {
@@ -444,7 +535,6 @@ async function findPlaces(text) {
       const name = r.name || (r.display_name || "").split(",")[0];
       const p = { admin1, sub: sub !== name ? sub : "", name, latitude: +r.lat, longitude: +r.lon };
       if (!p.admin1 || !p.name) continue;
-      // ほぼ同じ場所の重複（同じ名前で500m以内）はまとめる
       if (out.some((o) => o.name === p.name && Math.abs(o.latitude - p.latitude) < 0.005 && Math.abs(o.longitude - p.longitude) < 0.006)) continue;
       out.push(p);
     }
@@ -467,28 +557,51 @@ async function findPlaces(text) {
   return [];
 }
 
-function fetchForecast(lat, lon, start, end) {
-  return getJSON("https://api.open-meteo.com/v1/jma", {
-    latitude: lat, longitude: lon, models: "jma_seamless", timezone: "Asia/Tokyo",
-    start_date: start, end_date: end, wind_speed_unit: "ms",
-    hourly: "weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,temperature_2m,apparent_temperature,wind_speed_10m",
-  });
-}
-
-function hourlyMap(fc) {
-  const h = fc.hourly, map = {};
-  h.time.forEach((t, k) => {
-    if (h.cloud_cover[k] == null) return;
-    const code = h.weather_code[k];
-    map[t.slice(0, 13)] = {
-      code, cloud: h.cloud_cover[k], low: h.cloud_cover_low[k], mid: h.cloud_cover_mid[k],
-      high: h.cloud_cover_high[k], temp: h.temperature_2m[k], feel: h.apparent_temperature[k],
-      wind: h.wind_speed_10m[k], rain: RAIN_CODES.includes(code) || SNOW_CODES.includes(code),
-    };
-  });
+const HOURLY = "weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,temperature_2m,apparent_temperature,wind_speed_10m";
+// 気象庁（約10日先まで）＋欧州（降水確率と、11日目から先の補い）
+async function fetchAll(lat, lon, start, end) {
+  const today = tokyoToday();
+  const jmaEnd = end < addDays(today, 10) ? end : addDays(today, 10);
+  const ecEnd = end < addDays(today, 15) ? end : addDays(today, 15);
+  const [jma, ec] = await Promise.all([
+    start <= jmaEnd ? getJSON("https://api.open-meteo.com/v1/jma", {
+      latitude: lat, longitude: lon, models: "jma_seamless", timezone: JST,
+      start_date: start, end_date: jmaEnd, wind_speed_unit: "ms", hourly: HOURLY,
+    }).catch(() => null) : null,
+    getJSON("https://api.open-meteo.com/v1/forecast", {
+      latitude: lat, longitude: lon, models: "ecmwf_ifs025", timezone: JST,
+      start_date: start, end_date: ecEnd, wind_speed_unit: "ms", hourly: HOURLY + ",precipitation_probability",
+    }).catch(() => null),
+  ]);
+  if (!jma && !ec) throw new Error("予報を取得できませんでした");
+  const read = (fc, src) => {
+    const out = {}; if (!fc) return out;
+    const h = fc.hourly;
+    h.time.forEach((t, k) => {
+      const pop = h.precipitation_probability ? h.precipitation_probability[k] : null;
+      if (h.cloud_cover[k] == null) { if (pop != null) out[t.slice(0, 13)] = { popOnly: pop }; return; }
+      const code = h.weather_code[k];
+      out[t.slice(0, 13)] = {
+        code, cloud: h.cloud_cover[k], low: h.cloud_cover_low[k], mid: h.cloud_cover_mid[k],
+        high: h.cloud_cover_high[k], temp: h.temperature_2m[k], feel: h.apparent_temperature[k],
+        wind: h.wind_speed_10m[k], rain: RAIN_CODES.includes(code) || SNOW_CODES.includes(code),
+        pop, src,
+      };
+    });
+    return out;
+  };
+  const J = read(jma, "jma"), E = read(ec, "ec"), map = {};
+  for (const k of new Set([...Object.keys(J), ...Object.keys(E)])) {
+    const e = E[k] || {};
+    const base = J[k] && !J[k].popOnly ? J[k] : (e.popOnly == null && e.cloud != null ? e : null);
+    if (!base) continue;
+    map[k] = { ...base, pop: e.pop != null ? e.pop : (e.popOnly != null ? e.popOnly : null) };
+  }
+  // 降水確率が数時間おきにしかない時間は、直前の値で埋める
+  let lastPop = null;
+  for (const k of Object.keys(map).sort()) { if (map[k].pop != null) lastPop = map[k].pop; else map[k].pop = lastPop; }
   return map;
 }
-const keyOfHour = (iso, h) => `${iso}T${String(h).padStart(2, "0")}`;
 
 // ================================================================
 // 1日分の判定
@@ -499,6 +612,7 @@ function analyzeDay(map, date, place) {
   const srH = +fmtTime(st.sunrise).slice(0, 2), ssH = +fmtTime(st.sunset).slice(0, 2);
   const byHour = {};
   for (let x = 0; x < 24; x++) if (map[keyOfHour(date, x)]) byHour[x] = map[keyOfHour(date, x)];
+  const all = Object.values(byHour);
 
   const evStart = Math.max(ssH - 2, 13);
   const evening = [], dayRows = [];
@@ -506,12 +620,12 @@ function analyzeDay(map, date, place) {
   for (let x = srH; x <= ssH; x++) if (byHour[x]) dayRows.push(byHour[x]);
 
   let kind = "band", summary;
-  if (!Object.keys(byHour).length) { kind = "none"; summary = "この日の予報はまだありません。"; }
+  if (!all.length) { kind = "none"; summary = "この日の予報はまだありません。"; }
   else if (evening.length && evening.filter((r) => r.rain).length > evening.length / 2) {
     kind = "rain"; summary = "夕方は雨の予報。" + CLOUD_BANDS[3].sentence;
   } else if (evening.length) {
     const avg = (k) => Math.round(evening.reduce((s, r) => s + r[k], 0) / evening.length);
-    summary = `夕方にかけて雲量${avg("cloud")}%前後（高い空${avg("high")}%・中くらい${avg("mid")}%・低い空${avg("low")}%）。` + cloudBand(avg("cloud")).sentence;
+    summary = `夕方にかけて雲量${avg("cloud")}%前後（上層${avg("high")}%・中層${avg("mid")}%・下層${avg("low")}%）。` + cloudBand(avg("cloud")).sentence;
     const js = evening.map(layerJudge);
     if (js.includes("good")) { kind = "good"; summary += "。さらに" + LAYER_GOOD.long + "条件です"; }
     else if (js.includes("warn")) { kind = "warn"; summary += "。ただし" + LAYER_WARN.long + "ので注意"; }
@@ -519,21 +633,8 @@ function analyzeDay(map, date, place) {
   if (kind !== "rain" && kind !== "none" && dayRows.some((r) => r.rain)) summary += "（日中に雨の時間帯あり）";
 
   const slots = [[srH, "早朝"], [12, "昼"], [evStart, "夕方前"], [ssH, "日没頃"]]
-    .filter(([hr]) => byHour[hr])
-    .map(([hr, label]) => {
-      const r = byHour[hr];
-      let memo, judge = null;
-      if (r.rain) memo = CLOUD_BANDS[3].memo;
-      else {
-        memo = cloudBand(r.cloud).memo;
-        judge = layerJudge(r);
-        if (judge === "warn") memo = "注意：" + LAYER_WARN.short;
-        if (judge === "good") memo = "好条件：" + LAYER_GOOD.short;
-      }
-      return { hour: hr, label, r, memo, judge, wx: weatherName(r.code, r.cloud) };
-    });
+    .filter(([hr]) => byHour[hr]).map(([hr, label]) => ({ hour: hr, label, r: byHour[hr], ...hourMemo(byHour[hr]) }));
 
-  // 星空：暗い時間の雲
   const night = nightInfo(date, lat, lon);
   const darkRows = [];
   if (!isNaN(night.darkStart) && !isNaN(night.darkEnd)) {
@@ -545,11 +646,25 @@ function analyzeDay(map, date, place) {
     morning: { blue: [st.dawn, st.blueEnd], gold: [st.blueEnd, st.goldenHourEnd] },
     evening: { gold: [st.goldenHour, st.blueStart], blue: [st.blueStart, st.dusk] },
   };
-  return { date, st, srH, ssH, byHour, kind, summary, slots, magic, night, darkRows };
+  // 一覧の1行ぶん：日中（日の出〜日の入り）の様子
+  // 今日の降水確率は、いまから先の時間だけで見る（過ぎた深夜の雨を含めない）
+  const nowKey = jstHourKey(new Date());
+  const popRows = date === tokyoToday() ? Object.entries(byHour).filter(([h]) => keyOfHour(date, +h) >= nowKey).map(([, r]) => r) : all;
+  const temps = all.map((r) => r.temp), pops = popRows.map((r) => r.pop).filter((v) => v != null);
+  const dayCloud = dayRows.length ? Math.round(dayRows.reduce((s, r) => s + r.cloud, 0) / dayRows.length) : null;
+  const rep = dayRows.find((r) => r.code >= 95) || dayRows.find((r) => SNOW_CODES.includes(r.code)) || dayRows.find((r) => r.rain)
+    || (dayRows.length ? { ...dayRows[Math.floor(dayRows.length / 2)], cloud: dayCloud } : null);
+  const row = {
+    max: temps.length ? Math.round(Math.max(...temps)) : null,
+    min: temps.length ? Math.round(Math.min(...temps)) : null,
+    pop: pops.length ? Math.max(...pops) : null,
+    rep, isRef: all.length > 0 && all.every((r) => r.src === "ec"),
+  };
+  return { date, st, srH, ssH, byHour, kind, summary, slots, magic, night, darkRows, row };
 }
 
 // ================================================================
-// 表示
+// 表示の部品
 // ================================================================
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => {
@@ -560,6 +675,7 @@ const el = (tag, cls, text) => {
 };
 const PILL = { good: ["好条件", "good"], warn: ["注意", "warn"], rain: ["雨", "rain"], band: ["光の読み", ""], none: ["予報なし", ""] };
 const mix = (token, pct, base = "--cell-empty") => `color-mix(in srgb, var(${token}) ${Math.round(pct)}%, var(${base}))`;
+const popText = (v) => v == null ? "—" : v + "%";
 
 function kvRow(dotCls, label, value, extra) {
   const row = el("div", "kv");
@@ -569,11 +685,10 @@ function kvRow(dotCls, label, value, extra) {
   row.append(k, v);
   return row;
 }
-
 function skyBox(r) {
-  // 空の断面：上から 高い空 → 中くらい → 低い空。色の濃さが雲の量
+  // 空の断面：上から 上層 → 中層 → 下層。色の濃さが雲の量
   const box = el("div", "skybox");
-  for (const [name, val, token] of [["高い空", r.high, "--cloud-high"], ["中くらい", r.mid, "--cloud-mid"], ["低い空", r.low, "--cloud-low"]]) {
+  for (const [name, val, token] of [["上層", r.high, "--cloud-high"], ["中層", r.mid, "--cloud-mid"], ["下層", r.low, "--cloud-low"]]) {
     const row = el("div");
     row.style.background = mix(token, val * 0.9, "--sky-day");
     row.style.color = val >= 55 ? "var(--surface)" : "var(--ink)";
@@ -583,14 +698,141 @@ function skyBox(r) {
   return box;
 }
 
-function skyPhase(alt) {
-  if (alt > 6) return ["--sky-day", "昼"];
-  if (alt > -4) return ["--sky-gold", "ゴールデンアワー"];
-  if (alt > -6) return ["--sky-blue", "ブルーアワー"];
-  if (alt > -18) return ["--sky-twi", "薄明"];
-  return ["--sky-night", "暗い夜"];
+// ================================================================
+// 選んだ時間の大きなカード ＋ 時間ごとの横並び
+// ================================================================
+let STATE = null;   // { place, map, days: [analysis...] }
+let selectedKey = null;
+
+function magicEvents(place, fromIso, toIso) {
+  const ev = [];
+  for (let d = fromIso; d <= toIso; d = addDays(d, 1)) {
+    const st = sunTimes(d, place.latitude, place.longitude);
+    ev.push([st.dawn, st.blueEnd, "朝のブルーアワー"], [st.blueEnd, st.goldenHourEnd, "朝のゴールデンアワー"],
+            [st.goldenHour, st.blueStart, "夕方のゴールデンアワー"], [st.blueStart, st.dusk, "夕方のブルーアワー"],
+            [st.night, sunTimes(addDays(d, 1), place.latitude, place.longitude).nightEnd, "星空の暗い時間"]);
+  }
+  return ev.filter(([a]) => a && !isNaN(a));
 }
 
+function renderHero(key) {
+  const { place, map } = STATE;
+  const hero = $("hero"); hero.textContent = "";
+  const r = map[key];
+  const t = keyToDate(key);
+  const nowKey = jstHourKey(new Date());
+  const [, phase] = skyPhase(sunAlt(t, place.latitude, place.longitude));
+  const moonUp = moonAlt(t, place.latitude, place.longitude) > 0;
+
+  const top = el("div", "hero-top");
+  const title = el("h3", null, `${key === nowKey ? "いま　" : ""}${dayLabel(key.slice(0, 10))} ${+key.slice(11, 13)}時`);
+  const ph = el("span", "phase", `${phase}・${moonUp ? "月が出ている" : "月は沈んでいる"}`);
+  top.append(title, ph);
+  if (key !== nowKey && map[nowKey]) {
+    const b = el("button", "backnow", "いまに戻る"); b.type = "button";
+    b.addEventListener("click", () => selectHour(nowKey, true));
+    top.append(b);
+  }
+  hero.append(top);
+  if (!r) { hero.append(el("p", "note", "この時間の予報はまだありません。")); hero.hidden = false; return; }
+
+  const night = sunAlt(t, place.latitude, place.longitude) < -4;
+  const main = el("div", "hero-main");
+  const wxName = weatherName(r.code, r.cloud);
+  const wx = el("div", "hero-wx");
+  const nm = el("b", null, wxName);
+  if (r.src === "ec") { nm.append(document.createTextNode(" ")); nm.append(el("span", "ref", "参考")); }
+  wx.append(nm, el("span", null, `体感${Math.round(r.feel)}℃・風${r.wind.toFixed(1)}m`));
+  main.append(glyph(glyphKind(r, night), wxName), wx, el("div", "hero-temp", `${Math.round(r.temp)}°`));
+  hero.append(main);
+
+  const grid = el("div", "hero-grid");
+  const stats = el("div", "stats");
+  for (const [label, val] of [["全雲量", r.cloud + "%"], ["降水", popText(r.pop)], ["風", r.wind.toFixed(1) + "m"]]) {
+    const s = el("div", "stat"); s.append(el("span", null, label), el("b", null, val)); stats.append(s);
+  }
+  const left = el("div"); left.style.display = "grid"; left.style.gap = "8px";
+  const m = hourMemo(r);
+  left.append(stats, el("div", "memo" + (m.judge ? " " + m.judge : ""), m.text));
+  grid.append(left, skyBox(r));
+  hero.append(grid);
+
+  // これから先のマジックアワー・星空
+  const now = new Date();
+  const evs = magicEvents(place, tokyoToday(), addDays(tokyoToday(), 1)).filter(([a, b]) => b > now).slice(0, 2);
+  if (evs.length) {
+    const nl = el("div", "nextline");
+    for (const [a, b, name] of evs) {
+      const s = el("span", null, (a <= now ? "いま：" : "次：") + name + " ");
+      s.append(el("b", null, `${fmtTime(a)}–${fmtTime(b)}`));
+      nl.append(s);
+    }
+    hero.append(nl);
+  }
+  hero.hidden = false;
+}
+
+function hourKeysFrom(startKey, n) { const out = []; let k = startKey; for (let i = 0; i < n; i++) { out.push(k); k = addHourKey(k, 1); } return out; }
+
+function renderHours(firstKey) {
+  const { place, map } = STATE;
+  const sc = $("hscroll"); sc.textContent = "";
+  const keys = hourKeysFrom(firstKey, 48).filter((k) => map[k]);
+  if (!keys.length) { $("hours").hidden = true; return; }
+  for (const k of keys) {
+    const r = map[k], t = keyToDate(k);
+    const alt = sunAlt(t, place.latitude, place.longitude);
+    const [tok, phase] = skyPhase(alt);
+    const b = el("button", "hitem"); b.type = "button"; b.dataset.key = k;
+    b.setAttribute("aria-pressed", "false");
+    const h = +k.slice(11, 13);
+    b.append(el("span", "d", h === 0 ? shortDay(k.slice(0, 10)) : (phase === "ゴールデンアワー" ? "金" : phase === "ブルーアワー" ? "青" : "")));
+    b.append(el("span", "t", h + "時"));
+    b.append(glyph(glyphKind(r, alt < -4), weatherName(r.code, r.cloud)));
+    b.append(el("span", "temp", Math.round(r.temp) + "°"));
+    b.append(el("span", "c", "雲" + r.cloud + "%"));
+    b.append(el("span", "p", "☂" + popText(r.pop)));
+    const bar = el("span", "bar"); bar.style.background = `var(${tok})`; bar.title = phase; b.append(bar);
+    b.setAttribute("aria-label", `${h}時 ${weatherName(r.code, r.cloud)} 気温${Math.round(r.temp)}度 雲${r.cloud}% 降水確率${popText(r.pop)}`);
+    b.addEventListener("click", () => selectHour(k, false));
+    sc.append(b);
+  }
+  // すぐ飛べるボタン（日の出・夕方前・日の入り・暗くなる時間）
+  const jump = $("jump"); jump.textContent = "";
+  const firstT = keyToDate(firstKey).getTime() - 1800000, lastT = firstT + 48 * 3600000;
+  const targets = [];
+  const nowKey = jstHourKey(new Date());
+  if (map[nowKey] && keys.includes(nowKey)) targets.push(["いま", nowKey]);
+  for (let d = firstKey.slice(0, 10), i = 0; i < 3; d = addDays(d, 1), i++) {
+    const st = sunTimes(d, place.latitude, place.longitude);
+    const lbl = i === 0 ? "" : (i === 1 ? "翌" : "翌々");
+    for (const [time, name] of [[st.sunrise, "日の出"], [st.goldenHour, "夕方のゴールデン"], [st.sunset, "日の入り"], [st.night, "暗くなる"]]) {
+      if (!time || isNaN(time) || time.getTime() < firstT || time.getTime() > lastT) continue;
+      const k = jstHourKey(time); if (!map[k]) continue;
+      targets.push([`${lbl}${name} ${fmtTime(time)}`, k]);
+    }
+  }
+  for (const [label, k] of targets.slice(0, 7)) {
+    const b = el("button", null, label); b.type = "button";
+    b.addEventListener("click", () => selectHour(k, true));
+    jump.append(b);
+  }
+  $("hours").hidden = false;
+}
+
+function selectHour(key, scroll) {
+  selectedKey = key;
+  renderHero(key);
+  document.querySelectorAll("#hscroll .hitem").forEach((b) => {
+    const on = b.dataset.key === key;
+    b.setAttribute("aria-pressed", String(on));
+    if (on && scroll) b.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  });
+}
+
+// ================================================================
+// 日ごとの一覧（押すと詳しく）
+// ================================================================
 function renderTimeline(a, map, place) {
   const { latitude: lat, longitude: lon } = place;
   const next = addDays(a.date, 1);
@@ -600,7 +842,7 @@ function renderTimeline(a, map, place) {
   const nowKey = jstHourKey(new Date());
 
   const wrap = el("div");
-  wrap.append(el("p", "section-title", "空のタイムライン（4時〜翌朝6時）"));
+  wrap.append(el("p", "section-title", "空のタイムライン（4時〜翌朝6時・マスを押すと上の大きなカードに表示）"));
   const sc = el("div", "tl-scroll"), tbl = el("table", "tl");
   const thead = el("thead");
   const dr = el("tr"); dr.append(el("th"));
@@ -610,79 +852,60 @@ function renderTimeline(a, map, place) {
   const hr = el("tr"); hr.append(el("th", null, "時"));
   for (const [, h] of cols) hr.append(el("td", null, String(h)));
   thead.append(dr, hr); tbl.append(thead);
-
   const tb = el("tbody");
-  const rows = {
-    sky: ["空", (d, h, r, t) => { const [tok, name] = skyPhase(sunAlt(t, lat, lon)); return { bg: `var(${tok})`, title: name }; }],
-    moon: ["月", (d, h, r, t) => { const up = moonAlt(t, lat, lon) > 0; return { bg: up ? mix("--moon", 25 + a.night.fraction * 75) : "transparent", title: up ? "月が出ている" : "月は沈んでいる" }; }],
-    high: ["高い空", (d, h, r) => r && { bg: mix("--cloud-high", r.high * 0.85), txt: r.high >= 10 ? Math.round(r.high / 10) : "", dark: r.high >= 55 }],
-    mid: ["中くらい", (d, h, r) => r && { bg: mix("--cloud-mid", r.mid * 0.85), txt: r.mid >= 10 ? Math.round(r.mid / 10) : "", dark: r.mid >= 55 }],
-    low: ["低い空", (d, h, r) => r && { bg: mix("--cloud-low", r.low * 0.85), txt: r.low >= 10 ? Math.round(r.low / 10) : "", dark: r.low >= 55 }],
-    all: ["全体", (d, h, r) => r && { bg: mix("--cloud-all", r.cloud * 0.8), txt: r.cloud >= 10 ? Math.round(r.cloud / 10) : "", dark: r.cloud >= 55 }],
-    rain: ["雨", (d, h, r) => r && r.rain ? { txt: "●", cls: "rain" } : null],
-  };
-  const detail = el("div", "tl-detail");
-  const cells = [];
-  const select = (i) => {
-    cells.forEach((list, j) => list.forEach((td) => td.classList.toggle("sel", j === i)));
-    const [d, h] = cols[i], t = jstDate(d, h, 30), r = map[keyOfHour(d, h)];
-    const [, phase] = skyPhase(sunAlt(t, lat, lon));
-    const moon = moonAlt(t, lat, lon) > 0 ? "月が出ている" : "月は沈んでいる";
-    const head = `${d === a.date ? "" : "翌"}${h}時 ・${phase}・${moon}`;
-    detail.textContent = r
-      ? `${head}｜${weatherName(r.code, r.cloud)} 雲${r.cloud}%（高い空${r.high}%・中くらい${r.mid}%・低い空${r.low}%）・${Math.round(r.temp)}℃（体感${Math.round(r.feel)}℃）・風${r.wind.toFixed(1)}m`
-      : `${head}｜この時間の予報はまだありません`;
-  };
-  for (const key of Object.keys(rows)) {
-    const [name, fn] = rows[key];
+  const num = (v) => v >= 10 ? Math.round(v / 10) : "";
+  const rows = [
+    ["空", (r, t) => { const [tok, name] = skyPhase(sunAlt(t, lat, lon)); return { bg: `var(${tok})`, title: name }; }],
+    ["月", (r, t) => { const up = moonAlt(t, lat, lon) > 0; return { bg: up ? mix("--moon", 25 + a.night.fraction * 75) : "transparent", title: up ? "月が出ている" : "月は沈んでいる" }; }],
+    ["上層", (r) => r && { bg: mix("--cloud-high", r.high * 0.85), txt: num(r.high), dark: r.high >= 55 }],
+    ["中層", (r) => r && { bg: mix("--cloud-mid", r.mid * 0.85), txt: num(r.mid), dark: r.mid >= 55 }],
+    ["下層", (r) => r && { bg: mix("--cloud-low", r.low * 0.85), txt: num(r.low), dark: r.low >= 55 }],
+    ["全体", (r) => r && { bg: mix("--cloud-all", r.cloud * 0.8), txt: num(r.cloud), dark: r.cloud >= 55 }],
+    ["降水", (r) => r && r.pop != null && { bg: mix("--rain", r.pop * 0.8), txt: num(r.pop), dark: r.pop >= 55 }],
+  ];
+  for (const [name, fn] of rows) {
     const tr = el("tr"); tr.append(el("th", null, name));
-    cols.forEach(([d, h], i) => {
-      const r = map[keyOfHour(d, h)], t = jstDate(d, h, 30);
-      const v = fn(d, h, r, t);
+    for (const [d, h] of cols) {
+      const k = keyOfHour(d, h), r = map[k], t = jstDate(d, h, 30);
+      const v = fn(r, t);
       const td = el("td");
       if (v) {
         if (v.bg) td.style.background = v.bg;
         if (v.txt !== undefined) td.textContent = String(v.txt);
         if (v.dark) td.style.color = "var(--surface)";
-        if (v.cls) td.classList.add(v.cls);
         if (v.title) td.title = v.title;
       }
-      if (keyOfHour(d, h) === nowKey) td.classList.add("now");
-      td.addEventListener("click", () => select(i));
-      (cells[i] = cells[i] || []).push(td);
+      if (k === nowKey) td.classList.add("now");
+      td.addEventListener("click", () => { selectHour(k, true); $("hero").scrollIntoView({ block: "start", behavior: "smooth" }); });
       tr.append(td);
-    });
+    }
     tb.append(tr);
   }
   tbl.append(tb); sc.append(tbl); wrap.append(sc);
   const lg = el("div", "legend");
   const leg = (tok, text) => { const s = el("span"); const i = el("i"); i.style.background = `var(${tok})`; s.append(i, document.createTextNode(text)); return s; };
   lg.append(leg("--sky-gold", "ゴールデンアワー"), leg("--sky-blue", "ブルーアワー"), leg("--sky-twi", "薄明"), leg("--sky-night", "暗い夜"), leg("--moon", "月が出ている"),
-            el("span", null, "数字＝雲量の10の位（7＝70%台）"), el("span", null, "マスを押すと詳しく表示"));
-  wrap.append(lg, detail);
-  // 最初は日没の時間を選んでおく
+            el("span", null, "数字＝％の10の位（7＝70%台）"));
+  wrap.append(lg);
   const ssIdx = cols.findIndex(([d, h]) => d === a.date && h === a.ssH);
-  select(ssIdx >= 0 ? ssIdx : 0);
-  // スマホでは日没のあたりが見えるように横にずらす
   requestAnimationFrame(() => { sc.scrollLeft = Math.max(0, (ssIdx - 4) * 30); });
   return wrap;
 }
 
-function renderDay(a, map, place) {
-  const card = el("article", "day");
-  const head = el("div", "day-head");
-  head.append(el("h3", null, dayLabel(a.date)));
+function renderDayBody(a, map, place) {
+  const body = el("div", "day-body");
   const sun = el("div", "sun");
   const s1 = el("span", null, "日の出 "); s1.append(el("b", null, fmtTime(a.st.sunrise)));
   const s2 = el("span", null, "日の入り "); s2.append(el("b", null, fmtTime(a.st.sunset)));
-  sun.append(s1, s2); head.append(sun); card.append(head);
+  sun.append(s1, s2);
+  if (a.row.isRef) sun.append(el("span", "ref", "参考：欧州の予報"));
+  body.append(sun);
 
   const v = el("div", "verdict");
   const [pt, pc] = PILL[a.kind];
   v.append(el("span", "pill " + pc, pt), el("p", null, a.summary));
-  card.append(v);
+  body.append(v);
 
-  // マジックアワー（その時間の全雲量も添える）
   const cloudAt = (d) => { if (!d || isNaN(d)) return ""; const r = map[jstHourKey(d)]; return r ? `雲${r.cloud}%` : ""; };
   const mg = el("div");
   mg.append(el("p", "section-title", "マジックアワー"));
@@ -696,26 +919,25 @@ function renderDay(a, map, place) {
     }
     pair.append(tile);
   }
-  mg.append(pair); card.append(mg);
+  mg.append(pair); body.append(mg);
 
-  // 4つの時間帯
   if (a.slots.length) {
     const sw = el("div");
-    sw.append(el("p", "section-title", "撮影の時間帯"));
+    sw.append(el("p", "section-title", "撮影の時間帯（押すと上の大きなカードに表示）"));
     const slots = el("div", "slots");
     for (const s of a.slots) {
-      const box = el("div", "slot" + (s.judge === "good" ? " is-good" : s.judge === "warn" ? " is-warn" : ""));
+      const box = el("button", "slot" + (s.judge === "good" ? " is-good" : s.judge === "warn" ? " is-warn" : "")); box.type = "button";
       box.append(el("div", "slot-time", `${String(s.hour).padStart(2, "0")}:00 ${s.label}`));
-      const wx = el("div", "slot-wx"); wx.append(el("span", null, s.wx), el("span", "total", s.r.cloud + "%"));
+      const wx = el("div", "slot-wx"); wx.append(el("span", null, weatherName(s.r.code, s.r.cloud)), el("span", "total", s.r.cloud + "%"));
       box.append(wx, skyBox(s.r));
-      box.append(el("div", "slot-meta", `${Math.round(s.r.temp)}℃（体感${Math.round(s.r.feel)}℃）・風 ${s.r.wind.toFixed(1)}m`));
-      box.append(el("div", "slot-memo", s.memo));
+      box.append(el("div", "slot-meta", `${Math.round(s.r.temp)}℃（体感${Math.round(s.r.feel)}℃）・風 ${s.r.wind.toFixed(1)}m・降水${popText(s.r.pop)}`));
+      box.append(el("div", "slot-memo", s.text));
+      box.addEventListener("click", () => { selectHour(keyOfHour(a.date, s.hour), true); $("hero").scrollIntoView({ block: "start", behavior: "smooth" }); });
       slots.append(box);
     }
-    sw.append(slots); card.append(sw);
+    sw.append(slots); body.append(sw);
   }
 
-  // 星空
   const n = a.night;
   const sw = el("div");
   sw.append(el("p", "section-title", "星空（この日の夜）"));
@@ -724,22 +946,46 @@ function renderDay(a, map, place) {
   t1.append(el("h4", null, "暗い時間と月"));
   t1.append(kvRow("dot-night", "暗い時間", `${fmtTime(n.darkStart)}–翌${fmtTime(n.darkEnd)}`));
   t1.append(kvRow("dot-moon", `月（${moonPhaseName(n.phase)}・明るさ${Math.round(n.fraction * 100)}%）`, ""));
-  const riseTxt = n.rise ? fmtTime(n.rise) : (n.upAtStart ? "夕方から出ている" : "夜は出ない");
-  const setTxt = n.set ? fmtTime(n.set) : (n.upAtEnd ? "翌朝まで沈まない" : "—");
-  t1.append(kvRow("dot-moon", "月の出", riseTxt));
-  t1.append(kvRow("dot-moon", "月の入り", setTxt));
+  t1.append(kvRow("dot-moon", "月の出", n.rise ? fmtTime(n.rise) : (n.upAtStart ? "夕方から出ている" : "夜は出ない")));
+  t1.append(kvRow("dot-moon", "月の入り", n.set ? fmtTime(n.set) : (n.upAtEnd ? "翌朝まで沈まない" : "—")));
   const t2 = el("div", "tile");
   t2.append(el("h4", null, "月明かりのない暗い時間"));
   if (n.moonless.length) n.moonless.forEach(([s0, s1]) => t2.append(kvRow("dot-night", "", `${fmtTime(s0)}–${fmtTime(s1)}`)));
   else t2.append(el("div", "note", "暗い時間のあいだ、ずっと月が出ています"));
   if (a.darkRows.length) {
     const avg = (k) => Math.round(a.darkRows.reduce((s, r) => s + r[k], 0) / a.darkRows.length);
-    t2.append(el("div", "note", `暗い時間の雲量 平均${avg("cloud")}%（高い空${avg("high")}%・中くらい${avg("mid")}%・低い空${avg("low")}%）`));
+    t2.append(el("div", "note", `暗い時間の雲量 平均${avg("cloud")}%（上層${avg("high")}%・中層${avg("mid")}%・下層${avg("low")}%）`));
   } else t2.append(el("div", "note", "暗い時間の雲の予報はまだありません"));
-  pair2.append(t1, t2); sw.append(pair2); card.append(sw);
+  pair2.append(t1, t2); sw.append(pair2); body.append(sw);
 
-  card.append(renderTimeline(a, map, place));
-  return card;
+  body.append(renderTimeline(a, map, place));
+  return body;
+}
+
+function renderDay(a, map, place, open) {
+  const det = el("details", "day");
+  const sum = el("summary");
+  sum.append(el("span", "dr-date", shortDay(a.date)));
+  const rep = a.row.rep;
+  if (rep) sum.append(glyph(glyphKind(rep, false), weatherName(rep.code, rep.cloud))); else sum.append(el("span"));
+  const mid = el("span", "dr-mid");
+  mid.append(el("span", "w", rep ? weatherName(rep.code, rep.cloud) : "予報なし"));
+  mid.append(el("span", "p", "☂" + popText(a.row.pop)));
+  mid.append(el("span", "ss", "日の入り " + fmtTime(a.st.sunset)));
+  if (a.row.isRef) mid.append(el("span", "ref", "参考"));
+  sum.append(mid);
+  const tp = el("span", "dr-temp");
+  if (a.row.max != null) { tp.append(document.createTextNode(a.row.max + "° ")); tp.append(el("span", "lo", a.row.min + "°")); }
+  sum.append(tp);
+  const [pt, pc] = PILL[a.kind];
+  sum.append(el("span", "pill dr-pill " + pc, pt));
+  det.append(sum);
+  // 中身は開いたときに作る（2週間ぶんでも軽く動くように）
+  let built = false;
+  const build = () => { if (built) return; built = true; det.append(renderDayBody(a, map, place)); };
+  det.addEventListener("toggle", () => { if (det.open) build(); });
+  if (open) { det.open = true; build(); }
+  return det;
 }
 
 // ================================================================
@@ -748,7 +994,6 @@ function renderDay(a, map, place) {
 let mode = "two";
 function store(key, val) { try { if (val === undefined) return JSON.parse(localStorage.getItem(key) || "null"); localStorage.setItem(key, JSON.stringify(val)); } catch (e) { return null; } }
 
-// 最近見た場所・お気に入り（この端末のこのブラウザにだけ残る）
 try { localStorage.removeItem("recent"); localStorage.removeItem("recent2"); } catch (e) {}
 const keyOf = (p) => `${p.name}@${p.latitude.toFixed(3)},${p.longitude.toFixed(3)}`;
 const slim = (p) => ({ admin1: p.admin1, sub: p.sub || "", name: p.name, latitude: p.latitude, longitude: p.longitude });
@@ -791,7 +1036,6 @@ function updateFavBtn() {
   b.textContent = on ? "★ お気に入り登録済み" : "☆ お気に入りに登録";
 }
 
-// 都道府県 → 市区町村 の選択肢
 let AREAS = null;
 const cityLabel = (c) => { const m = c.match(/^(.+?郡)(.+)$/); return m ? `${m[2]}（${m[1]}）` : c; };
 function fillCities(pref, chosen) {
@@ -833,8 +1077,8 @@ function areaPlace() {
 
 function range() {
   const today = tokyoToday();
-  if (mode === "today") return [today, today];
-  if (mode === "tomorrow") { const t = addDays(today, 1); return [t, t]; }
+  if (mode === "week") return [today, addDays(today, 6)];
+  if (mode === "fortnight") return [today, addDays(today, 13)];
   if (mode === "date" && $("date").value) return [$("date").value, $("date").value];
   return [today, addDays(today, 1)];
 }
@@ -848,23 +1092,31 @@ async function showPlace(place, opts = {}) {
   $("empty").hidden = true;
   updateFavBtn();
   const [start, end] = range();
-  // 夜（翌朝まで）を見るため、1日先まで取る。予報は今日から10日先まで
-  const last = addDays(tokyoToday(), 10);
-  const fetchEnd = addDays(end, 1) > last ? last : addDays(end, 1);
   setStatus("予報を取得しています…");
   $("placeName").textContent = place.sub ? `${place.admin1}${place.sub} ${place.name}` : `${place.admin1}${place.name}`;
   $("coord").textContent = `北緯 ${place.latitude.toFixed(3)} / 東経 ${place.longitude.toFixed(3)}`;
   $("result").hidden = false;
   try {
-    const fc = await fetchForecast(place.latitude, place.longitude, start, fetchEnd < end ? end : fetchEnd);
+    // 夜（翌朝まで）を見るため、1日先まで取る
+    const map = await fetchAll(place.latitude, place.longitude, start, addDays(end, 1));
     if (my !== runId) return;
-    const map = hourlyMap(fc);
+    const days = [];
+    for (let d = start; d <= end; d = addDays(d, 1)) days.push(analyzeDay(map, d, place));
+    STATE = { place, map, days };
+    // 大きなカードと時間ごと：今日を含むなら「いま」から、そうでなければその日の朝4時から
+    const nowKey = jstHourKey(new Date());
+    const firstKey = start === tokyoToday() && map[nowKey] ? nowKey : keyOfHour(start, 4);
+    renderHours(firstKey);
+    selectHour(map[firstKey] ? firstKey : Object.keys(map).sort().find((k) => k >= firstKey) || firstKey, false);
+    $("hscroll").scrollLeft = 0;
     const box = $("days"); box.textContent = "";
-    for (let d = start; d <= end; d = addDays(d, 1)) box.append(renderDay(analyzeDay(map, d, place), map, place));
+    days.forEach((a, i) => box.append(renderDay(a, map, place, mode === "two" ? i === 0 : mode === "date")));
+    $("listTitle").hidden = false;
+    $("listTitle").textContent = mode === "week" ? "1週間の予報" : mode === "fortnight" ? "2週間の予報" : "日ごとの予報";
     setStatus("");
   } catch (e) {
     if (my !== runId) return;
-    setStatus("予報を取得できませんでした。日付が先すぎないか（およそ10日先まで）、電波の状態を確認してください。", true);
+    setStatus("予報を取得できませんでした。日付が先すぎないか（およそ2週間先まで）、電波の状態を確認してください。", true);
   }
 }
 
@@ -919,23 +1171,20 @@ function setMode(m) {
 }
 document.querySelectorAll(".days button").forEach((b) => b.addEventListener("click", () => { setMode(b.dataset.mode); $("date").value = ""; rerun(); }));
 $("date").addEventListener("change", () => { if ($("date").value) { setMode("date"); rerun(); } });
-$("date").min = tokyoToday(); $("date").max = addDays(tokyoToday(), 9);
+$("date").min = tokyoToday(); $("date").max = addDays(tokyoToday(), 13);
 $("pref").addEventListener("change", () => fillCities($("pref").value));
 $("city").addEventListener("change", () => { const p = areaPlace(); if (p) { $("alts").hidden = true; showPlace(p); } });
 $("search").addEventListener("submit", (e) => { e.preventDefault(); searchText(); });
 $("geo").addEventListener("click", useLocation);
 $("favBtn").addEventListener("click", () => { if (lastPlace) toggleFav(lastPlace, !isFav(lastPlace)); });
 
-// 雲の層の見かた：初めての人だけ開いておく
 if (!store("guideSeen")) { $("guide").open = true; store("guideSeen", 1); }
 
-// アプリとして追加（対応ブラウザのみボタンを出す）
 let installEvt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; $("install").hidden = false; });
 $("install").addEventListener("click", async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("install").hidden = true; });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 
-// 最初の表示：何も選ばれていない状態（お気に入りと最近見た場所だけ並べる）
 renderFavs();
 renderRecent();
 loadAreas();
