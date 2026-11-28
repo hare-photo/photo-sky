@@ -80,8 +80,12 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f
   display: grid; gap: 16px;
 }
 .wrap > * { min-width: 0; }
-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-header h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.45rem; margin: 0; letter-spacing: .02em; }
+/* 文字を大きくする設定でも横にはみ出さないように：まとまりは画面の幅まで、長い文字は折り返す */
+.wrap, form.search, .free, .hero, .hours, .day-body, .tile, .verdict { grid-template-columns: minmax(0, 1fr); }
+h2, h3, p, .memo, .note, .slot-memo, .slot-meta { overflow-wrap: anywhere; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; }
+header > div { flex: 1 1 14em; min-width: 0; }
+header h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.45rem; margin: 0; letter-spacing: .02em; white-space: nowrap; }
 header p { margin: 0; color: var(--muted); font-size: .82rem; }
 .install { font-size: .8rem; padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
 svg.g { width: 28px; height: 28px; flex: none; }
@@ -95,7 +99,8 @@ select, input[type="text"], input[type="date"] {
   border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0;
 }
 .pick { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
-.pick label, .free label { display: grid; gap: 4px; font-size: .78rem; color: var(--muted); min-width: 0; }
+.pick label, .free label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: .78rem; color: var(--muted); min-width: 0; }
+.pick select { width: 100%; max-width: 100%; }
 .free { display: grid; gap: 4px; }
 .sep { border-top: 1px dashed var(--line); }
 input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -202,8 +207,10 @@ details.day[open] > summary { border-bottom: 1px solid var(--line); }
 @media (max-width: 560px) { .pair { grid-template-columns: minmax(0, 1fr); } }
 .tile { border-radius: 12px; padding: 10px 12px; background: var(--bg); display: grid; gap: 4px; min-width: 0; align-content: start; }
 .tile h4 { margin: 0; font-size: .78rem; color: var(--muted); font-weight: 500; }
-.kv { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.kv { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-variant-numeric: tabular-nums; font-size: .9rem; }
 .kv > span { white-space: nowrap; }
+.kv > span:last-child { margin-left: auto; }
+.kv > span.k { white-space: normal; min-width: 0; }
 .kv .k { display: inline-flex; align-items: center; gap: 6px; }
 .kv .k i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .dot-gold { background: var(--sky-gold); }
@@ -233,6 +240,7 @@ table.tl { border-collapse: separate; border-spacing: 2px; font-size: .7rem; fon
 table.tl th { font-weight: 500; color: var(--muted); padding: 0 6px 0 0; white-space: nowrap; text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; }
 table.tl thead td { text-align: center; color: var(--muted); padding: 0; }
 table.tl thead td.datecell { text-align: left; font-weight: 700; color: var(--ink); }
+table.tl thead td.datecell span { position: sticky; left: 40px; }
 table.tl td { width: 28px; min-width: 28px; height: 22px; border-radius: 4px; text-align: center; cursor: pointer; }
 table.tl td.now { box-shadow: inset 0 0 0 2px var(--accent); }
 table.tl td.rain { color: var(--rain); font-weight: 700; }
@@ -846,8 +854,8 @@ function renderTimeline(a, map, place) {
   const sc = el("div", "tl-scroll"), tbl = el("table", "tl");
   const thead = el("thead");
   const dr = el("tr"); dr.append(el("th"));
-  const d1 = el("td", "datecell", dayLabel(a.date)); d1.colSpan = 20;
-  const d2 = el("td", "datecell", "翌" + dayLabel(next)); d2.colSpan = 7;
+  const d1 = el("td", "datecell"); d1.append(el("span", null, dayLabel(a.date))); d1.colSpan = 20;
+  const d2 = el("td", "datecell"); d2.append(el("span", null, "翌" + dayLabel(next))); d2.colSpan = 7;
   dr.append(d1, d2);
   const hr = el("tr"); hr.append(el("th", null, "時"));
   for (const [, h] of cols) hr.append(el("td", null, String(h)));
