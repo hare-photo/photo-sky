@@ -168,6 +168,32 @@ table.grid td.rain-cell { outline: 1.5px solid var(--rain); outline-offset: -1.5
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .72rem; color: var(--muted); margin-top: 6px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 
+/* 現在地・お気に入り */
+.geo { width: 100%; font-weight: 700; display: flex; justify-content: center; gap: 8px; align-items: center; }
+.geo svg { width: 18px; height: 18px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .8rem; color: var(--muted); }
+.chip { display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface); }
+.chip button { border: 0; border-radius: 0; font-size: .8rem; padding: 3px 10px; background: transparent; }
+.chip button.x { padding: 3px 8px; color: var(--muted); border-left: 1px solid var(--line); }
+.chips.fav .chip { border-color: var(--accent); }
+.favbtn { font-size: .8rem; padding: 3px 12px; border-radius: 999px; }
+.favbtn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 700; }
+.empty { background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); padding: 18px 16px; color: var(--muted); }
+.empty b { color: var(--ink); }
+
+/* マジックアワー */
+.magic { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.magic-col { border-radius: 12px; padding: 10px 12px; background: var(--bg); display: grid; gap: 4px; min-width: 0; }
+.magic-col h4 { margin: 0; font-size: .78rem; color: var(--muted); font-weight: 500; }
+.mh { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.mh > span { white-space: nowrap; }
+@media (max-width: 560px) { .magic { grid-template-columns: minmax(0, 1fr); } }
+.mh .k { display: inline-flex; align-items: center; gap: 6px; }
+.mh .k i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.mh .k i.gold { background: var(--accent); }
+.mh .k i.blue { background: var(--rain); }
+.mh .cl { color: var(--muted); font-size: .75rem; }
+
 footer { font-size: .75rem; color: var(--muted); display: grid; gap: 4px; }
 footer a { color: inherit; }
 @media (prefers-reduced-motion: no-preference) {
@@ -180,10 +206,11 @@ footer a { color: inherit; }
 <div class="wrap">
   <header>
     <h1>撮影空模様</h1>
-    <p>場所を選ぶと、その場所の雲の量（高い雲・中くらいの雲・低い雲）と光の読みを出します。</p>
+    <p>場所を選ぶと、その場所の雲の量（高い雲・中くらいの雲・低い雲）、光の読み、マジックアワーの時間を出します。</p>
   </header>
 
   <form class="search" id="search" autocomplete="off">
+    <button type="button" class="geo" id="geo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>現在地で調べる</button>
     <div class="pick">
       <label for="pref">都道府県
         <select id="pref" name="pref"><option value="">読み込み中…</option></select>
@@ -198,22 +225,29 @@ footer a { color: inherit; }
       <button type="button" id="d-tomorrow" data-mode="tomorrow" aria-pressed="false">明日</button>
       <input type="date" id="date" aria-label="日付を選ぶ">
     </div>
-    <div class="recent" id="recent" hidden></div>
+    <div class="chips fav" id="favs" hidden></div>
+    <div class="chips" id="recent" hidden></div>
     <div class="free">
-      <label for="place">一覧にない駅名・スポット名で探す</label>
+      <label for="place">駅名・スポット名で探す</label>
       <div class="row">
-        <input type="text" id="place" name="place" placeholder="例：尾道駅、千光寺" enterkeyhint="search">
+        <input type="text" id="place" name="place" placeholder="例：千光寺、鞆の浦、美瑛 青い池" enterkeyhint="search">
         <button type="submit" class="primary">探す</button>
       </div>
     </div>
   </form>
 
-  <div class="status" id="status" role="status">読み込み中…</div>
+  <div class="status" id="status" role="status" hidden></div>
+
+  <div class="empty" id="empty">
+    <b>場所を選んでください。</b><br>
+    「現在地で調べる」を押すか、都道府県と市区町村を選ぶか、駅名・スポット名で探すと、その場所の雲の量とマジックアワーの時間が出ます。
+  </div>
 
   <section id="result" hidden>
     <div class="place-line">
       <h2 id="placeName"></h2>
       <span class="coord" id="coord"></span>
+      <button type="button" class="favbtn" id="favBtn" aria-pressed="false">☆ お気に入りに登録</button>
     </div>
     <div class="alts" id="alts" hidden></div>
   </section>
@@ -221,8 +255,10 @@ footer a { color: inherit; }
   <div id="days" style="display:grid;gap:16px"></div>
 
   <footer>
-    <span>データ：気象庁の数値予報（MSM・GSM）を Open-Meteo の気象庁専用窓口から取得。地名検索も Open-Meteo。</span>
-    <span>判定の基準は rules/weather_cloud.md と同じです。予報はおよそ11日先まで。</span>
+    <span>データ：気象庁の数値予報（MSM・GSM）を Open-Meteo の気象庁専用窓口から取得。予報はおよそ11日先まで。</span>
+    <span>マジックアワー：太陽の高さから計算。ゴールデンアワー＝太陽が地平線の上6度〜下4度、ブルーアワー＝下4度〜下6度のあいだ。山や建物による影は考えていません。</span>
+    <span>スポット検索：<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>（Nominatim）。市区町村の一覧：Geolonia 住所データ。</span>
+    <span>お気に入りと最近見た場所は、この端末のこのブラウザの中だけに保存されます。</span>
   </footer>
 </div>
 
@@ -280,9 +316,23 @@ async function getJSON(url, params) {
   return res.json();
 }
 
+// スポット名・駅名：OpenStreetMap（Nominatim）→ 見つからなければ Open-Meteo の地名検索
 async function findPlaces(text) {
-  let name = text.trim().replace(/\s+/g, "");
-  let pref = null;
+  const q = text.trim();
+  try {
+    const rs = await getJSON("https://nominatim.openstreetmap.org/search",
+      { q, format: "jsonv2", countrycodes: "jp", limit: 6, "accept-language": "ja", addressdetails: 1 });
+    const out = rs.map((r) => {
+      const a = r.address || {};
+      const admin1 = a.province || a.state || "";
+      const town = a.town || a.village || "";
+      const sub = a.city || (a.county ? a.county + town : town) || "";
+      const name = r.name || (r.display_name || "").split(",")[0];
+      return { admin1, sub: sub !== name ? sub : "", name, latitude: +r.lat, longitude: +r.lon };
+    }).filter((p) => p.admin1 && p.name);
+    if (out.length) return out;
+  } catch (e) { /* 次の方法で探す */ }
+  let name = q.replace(/\s+/g, ""), pref = null;
   const m = name.match(PREF_RE);
   if (m && name.length > m[1].length) { pref = m[1]; name = name.slice(pref.length); }
   const cands = [name];
@@ -293,7 +343,8 @@ async function findPlaces(text) {
       { name: c, count: 20, language: "ja", countryCode: "JP", format: "json" });
     let rs = data.results || [];
     if (pref) rs = rs.filter((r) => r.admin1 === pref);
-    if (rs.length) return rs;
+    if (rs.length) return rs.map((r) => ({ admin1: r.admin1, sub: r.admin2 && r.admin2 !== r.name ? r.admin2 : "",
+      name: r.name, latitude: r.latitude, longitude: r.longitude }));
   }
   return [];
 }
@@ -308,9 +359,41 @@ function fetchForecast(lat, lon, start, end) {
 }
 
 // ================================================================
+// マジックアワー（太陽の高さの計算）
+//   ゴールデンアワー：太陽の高さ +6度 〜 -4度
+//   ブルーアワー    ：太陽の高さ -4度 〜 -6度
+// ================================================================
+const RAD = Math.PI / 180;
+function sunAltitude(ms, lat, lon) {
+  const n = ms / 86400000 + 2440587.5 - 2451545.0;
+  const L = (280.460 + 0.9856474 * n) % 360;
+  const g = ((357.528 + 0.9856003 * n) % 360) * RAD;
+  const lam = (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * RAD;
+  const eps = (23.439 - 0.0000004 * n) * RAD;
+  const ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam));
+  const dec = Math.asin(Math.sin(eps) * Math.sin(lam));
+  const gmst = (18.697374558 + 24.06570982441908 * n) % 24;
+  const ha = (gmst * 15 + lon) * RAD - ra;
+  return Math.asin(Math.sin(lat * RAD) * Math.sin(dec) + Math.cos(lat * RAD) * Math.cos(dec) * Math.cos(ha)) / RAD;
+}
+function magicHours(date, lat, lon) {
+  const base = Date.parse(date + "T00:00:00+09:00");
+  const alt = [];
+  for (let m = 0; m <= 1440; m++) alt.push(sunAltitude(base + m * 60000, lat, lon));
+  const noon = alt.indexOf(Math.max(...alt));
+  const up = (deg) => { for (let m = 1; m <= noon; m++) if (alt[m - 1] < deg && alt[m] >= deg) return m; return null; };
+  const down = (deg) => { for (let m = noon + 1; m <= 1440; m++) if (alt[m - 1] > deg && alt[m] <= deg) return m; return null; };
+  return {
+    morning: { blue: [up(-6), up(-4)], gold: [up(-4), up(6)] },
+    evening: { gold: [down(6), down(-4)], blue: [down(-4), down(-6)] },
+  };
+}
+const hm = (m) => m == null ? "—" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+// ================================================================
 // 1日分の判定
 // ================================================================
-function analyzeDay(fc, i) {
+function analyzeDay(fc, i, place) {
   const date = fc.daily.time[i];
   const sunrise = fc.daily.sunrise[i].slice(11, 16);
   const sunset = fc.daily.sunset[i].slice(11, 16);
@@ -358,7 +441,8 @@ function analyzeDay(fc, i) {
       }
       return { hour: hr, label, r, memo, judge, wx: weatherName(r.code, r.cloud) };
     });
-  return { date, sunrise, sunset, srH, ssH, byHour, kind, summary, slots };
+  const magic = magicHours(date, place.latitude, place.longitude);
+  return { date, sunrise, sunset, srH, ssH, byHour, kind, summary, slots, magic };
 }
 
 // ================================================================
@@ -397,6 +481,25 @@ function renderDay(a) {
   const [pt, pc] = PILL[a.kind];
   v.append(el("span", "pill " + pc, pt), el("p", null, a.summary));
   card.append(v);
+
+  // マジックアワー（その時間の全雲量も添える）
+  const magic = el("div", "magic");
+  const cloudAt = (m) => { const r = m == null ? null : a.byHour[Math.floor(m / 60)]; return r ? `雲${r.cloud}%` : ""; };
+  for (const [title, part, order] of [["朝のマジックアワー", a.magic.morning, ["blue", "gold"]], ["夕方のマジックアワー", a.magic.evening, ["gold", "blue"]]]) {
+    const col = el("div", "magic-col");
+    col.append(el("h4", null, title));
+    for (const kind of order) {
+      const [s0, s1] = part[kind];
+      const row = el("div", "mh");
+      const k = el("span", "k"); const dot = el("i", kind === "gold" ? "gold" : "blue");
+      k.append(dot, document.createTextNode(kind === "gold" ? "ゴールデン" : "ブルー"));
+      const t = el("span", null, `${hm(s0)}–${hm(s1)} `);
+      t.append(el("span", "cl", cloudAt(s0)));
+      row.append(k, t); col.append(row);
+    }
+    magic.append(col);
+  }
+  card.append(magic);
 
   if (a.slots.length) {
     const slots = el("div", "slots");
@@ -466,23 +569,47 @@ let currentPlaces = [];
 
 function store(key, val) { try { if (val === undefined) return JSON.parse(localStorage.getItem(key) || "null"); localStorage.setItem(key, JSON.stringify(val)); } catch (e) { return null; } }
 
-// 最近見た場所（この端末のブラウザにだけ残る）
-function renderRecent() {
-  const list = (store("recent2") || []).filter((p) => p && p.latitude != null);
-  const box = $("recent"); box.textContent = "";
+// 最近見た場所・お気に入り（この端末のこのブラウザにだけ残る）
+try { localStorage.removeItem("recent"); localStorage.removeItem("recent2"); } catch (e) {}
+const keyOf = (p) => `${p.name}@${p.latitude.toFixed(3)},${p.longitude.toFixed(3)}`;
+const slim = (p) => ({ admin1: p.admin1, sub: p.sub || "", name: p.name, latitude: p.latitude, longitude: p.longitude });
+const placeLabel = (p) => p.sub ? `${p.name}（${p.sub}）` : p.name;
+function renderChips(boxId, storeKey, title, removable) {
+  const list = (store(storeKey) || []).filter((p) => p && p.latitude != null);
+  const box = $(boxId); box.textContent = "";
   if (!list.length) { box.hidden = true; return; }
-  box.append(el("span", null, "最近："));
+  box.append(el("span", null, title));
   for (const p of list) {
-    const b = el("button", null, p.name); b.type = "button";
+    const chip = el("span", "chip");
+    const b = el("button", null, placeLabel(p)); b.type = "button";
     b.addEventListener("click", () => { syncSelects(p); $("alts").hidden = true; showPlace(p); });
-    box.append(b);
+    chip.append(b);
+    if (removable) {
+      const x = el("button", "x", "×"); x.type = "button"; x.setAttribute("aria-label", placeLabel(p) + "をお気に入りから外す");
+      x.addEventListener("click", () => toggleFav(p, false));
+      chip.append(x);
+    }
+    box.append(chip);
   }
   box.hidden = false;
 }
+const renderRecent = () => renderChips("recent", "recent3", "最近：", false);
+const renderFavs = () => renderChips("favs", "favs", "お気に入り：", true);
 function remember(p) {
-  const item = { admin1: p.admin1, name: p.name, latitude: p.latitude, longitude: p.longitude };
-  const list = (store("recent2") || []).filter((q) => q && !(q.admin1 === item.admin1 && q.name === item.name));
-  list.unshift(item); store("recent2", list.slice(0, 6)); renderRecent();
+  const list = (store("recent3") || []).filter((q) => q && keyOf(q) !== keyOf(p));
+  list.unshift(slim(p)); store("recent3", list.slice(0, 6)); renderRecent();
+}
+const isFav = (p) => (store("favs") || []).some((q) => q && keyOf(q) === keyOf(p));
+function toggleFav(p, on) {
+  let list = (store("favs") || []).filter((q) => q && keyOf(q) !== keyOf(p));
+  if (on) list.push(slim(p));
+  store("favs", list.slice(0, 30)); renderFavs(); updateFavBtn();
+}
+function updateFavBtn() {
+  const b = $("favBtn"); if (!lastPlace) return;
+  const on = isFav(lastPlace);
+  b.setAttribute("aria-pressed", String(on));
+  b.textContent = on ? "★ お気に入り登録済み" : "☆ お気に入りに登録";
 }
 
 // 都道府県 → 市区町村 の選択肢
@@ -500,7 +627,18 @@ function fillCities(pref, chosen) {
 function syncSelects(p) {
   if (!AREAS || !AREAS[p.admin1]) return;
   $("pref").value = p.admin1;
-  fillCities(p.admin1, (AREAS[p.admin1].find(([n]) => n === p.name) || [])[0]);
+  const want = [p.name, p.sub].filter(Boolean);
+  const hit = AREAS[p.admin1].find(([n]) => want.some((w) => n === w || n.endsWith(w)));
+  fillCities(p.admin1, hit ? hit[0] : null);
+}
+// いちばん近い市区町村（現在地の名前に使う）
+function nearestArea(lat, lon) {
+  let best = null, bd = Infinity;
+  for (const [pref, rows] of Object.entries(AREAS || {})) for (const [n, la, lo] of rows) {
+    const d = (la - lat) ** 2 + ((lo - lon) * Math.cos(lat * RAD)) ** 2;
+    if (d < bd) { bd = d; best = { pref, name: n }; }
+  }
+  return best;
 }
 async function loadAreas() {
   try {
@@ -532,19 +670,21 @@ function range() {
 function setStatus(text, isError) { const s = $("status"); s.textContent = text; s.className = "status" + (isError ? " error" : ""); s.hidden = !text; }
 
 let lastPlace = null;
-async function showPlace(place) {
+async function showPlace(place, opts = {}) {
   lastPlace = place;
-  remember(place);
+  if (!opts.noHistory) remember(place);
+  $("empty").hidden = true;
+  updateFavBtn();
   const [start, end] = range();
   setStatus("予報を取得しています…");
-  const area = [place.admin1, place.name].filter(Boolean).join("");
+  const area = place.sub ? `${place.admin1}${place.sub} ${place.name}` : `${place.admin1}${place.name}`;
   $("placeName").textContent = area;
   $("coord").textContent = `北緯 ${place.latitude.toFixed(3)} / 東経 ${place.longitude.toFixed(3)}`;
   $("result").hidden = false;
   try {
     const fc = await fetchForecast(place.latitude, place.longitude, start, end);
     const box = $("days"); box.textContent = "";
-    fc.daily.time.forEach((_, i) => box.append(renderDay(analyzeDay(fc, i))));
+    fc.daily.time.forEach((_, i) => box.append(renderDay(analyzeDay(fc, i, place))));
     setStatus("");
   } catch (e) {
     setStatus("予報を取得できませんでした。日付が先すぎないか（およそ11日先まで）、電波の状態を確認してください。", true);
@@ -557,9 +697,9 @@ function renderAlts(places, chosen) {
   if (!others.length) { box.hidden = true; return; }
   box.append(el("span", null, "ほかの候補："));
   for (const p of others) {
-    const b = el("button", null, [p.admin1, p.admin2 && p.admin2 !== p.name ? p.admin2 : "", p.name].filter(Boolean).join(" "));
+    const b = el("button", null, `${p.name}（${p.admin1}${p.sub || ""}）`);
     b.type = "button";
-    b.addEventListener("click", () => { renderAlts(places, p); showPlace(p); });
+    b.addEventListener("click", () => { renderAlts(places, p); syncSelects(p); showPlace(p); });
     box.append(b);
   }
   box.hidden = false;
@@ -581,7 +721,25 @@ async function searchText() {
   await showPlace(places[0]);
 }
 // 日付を変えたとき：いま表示中の場所でもう一度
-function rerun() { if (lastPlace) showPlace(lastPlace); }
+function rerun() { if (lastPlace) showPlace(lastPlace, { noHistory: true }); }
+
+// 現在地で調べる
+function useLocation() {
+  if (!navigator.geolocation) { setStatus("この端末では現在地を使えません。都道府県と市区町村を選んでください。", true); return; }
+  setStatus("現在地を確認しています…");
+  navigator.geolocation.getCurrentPosition((pos) => {
+    const lat = pos.coords.latitude, lon = pos.coords.longitude;
+    const near = nearestArea(lat, lon);
+    const place = { admin1: near ? near.pref : "", sub: near ? near.name + "付近" : "", name: "現在地", latitude: lat, longitude: lon };
+    if (near) syncSelects({ admin1: near.pref, name: near.name });
+    $("alts").hidden = true;
+    showPlace(place, { noHistory: true });
+  }, (err) => {
+    setStatus(err.code === 1
+      ? "現在地の利用が許可されていません。ブラウザの設定で位置情報を許可するか、都道府県と市区町村を選んでください。"
+      : "現在地を取得できませんでした。電波の良い場所でもう一度お試しください。", true);
+  }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
+}
 
 function setMode(m) {
   mode = m;
@@ -593,16 +751,13 @@ $("pref").addEventListener("change", () => { fillCities($("pref").value); });
 $("city").addEventListener("change", () => { const p = areaPlace(); if (p) { $("alts").hidden = true; showPlace(p); } });
 $("date").min = tokyoToday(); $("date").max = addDays(tokyoToday(), 10);
 $("search").addEventListener("submit", (e) => { e.preventDefault(); searchText(); });
+$("geo").addEventListener("click", useLocation);
+$("favBtn").addEventListener("click", () => { if (lastPlace) toggleFav(lastPlace, !isFav(lastPlace)); });
 
-// 最初の表示：最近見た場所、なければ 広島県尾道市
-(async () => {
-  renderRecent();
-  await loadAreas();
-  const last = (store("recent2") || [])[0];
-  if (last) { syncSelects(last); showPlace(last); return; }
-  if (AREAS && AREAS["広島県"]) { $("pref").value = "広島県"; fillCities("広島県", "尾道市"); const p = areaPlace(); if (p) { showPlace(p); return; } }
-  setStatus("都道府県と市区町村を選んでください。");
-})();
+// 最初の表示：何も選ばれていない状態（お気に入りと最近見た場所だけ並べる）
+renderFavs();
+renderRecent();
+loadAreas();
 </script>
 </body>
 </html>
