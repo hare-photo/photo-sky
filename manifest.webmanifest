@@ -1,0 +1,15 @@
+{
+  "name": "撮影空模様",
+  "short_name": "空模様",
+  "description": "撮影向けの雲量（高い空・中くらい・低い空）、マジックアワー、星空の暗い時間",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef2f6",
+  "theme_color": "#1c2c54",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
