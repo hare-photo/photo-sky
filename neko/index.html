@@ -128,6 +128,7 @@ details.log summary { cursor: pointer; font-weight: 700; font-size: .9rem; }
 .pop span { font-size: .75rem; color: var(--muted); display: block; margin-bottom: 6px; }
 .pop button { font: inherit; font-size: .78rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); border: 0; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
 .pop .gmap { display: inline-block; margin-left: 6px; font-size: .78rem; font-weight: 700; color: var(--accent); text-decoration: none; background: var(--accent-soft); border-radius: 6px; padding: 4px 10px; }
+.gm-style .pop { color: #231c15; }
 .card.flash { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
@@ -277,13 +278,26 @@ function card(s) {
 }
 
 /* ---- 地図 ---- */
+// Google マップの鍵（APIキー）。空のときは無料の地図（OpenStreetMap 日本版）を使う。
+// 鍵は Google Cloud で「hare-photo.github.io からだけ使える」設定にしておくこと。
+const GMAPS_KEY = 'AIzaSyAOwCozJpHlgMcACg0dLP476qEll5rTOvg';
+
 let view = 'list', map = null, layer = null, fitKey = '';
+let mode = '';            // 'g' = Google マップ、'l' = 無料の地図
+let gLoading = false, gFailed = false, gMarkers = [], gInfo = null;
 const hasPos = s => typeof s.lat === 'number' && typeof s.lng === 'number';
 const PIN = { '現役': '--good', '過去': '--past', '不明': '--unknown' };
 const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
-function setupMap() {
-  if (map || !window.L) return;
+function popHtml(s) {
+  const label = (STATE_LABEL[s.status] || STATE_LABEL['不明'])[1];
+  const q = encodeURIComponent([s.name, s.address || s.city || s.pref].filter(Boolean).join(' '));
+  return `<div class="pop"><b>${esc(s.name)}</b><span>${esc(label)}${s.kind ? '・' + esc(s.kind) : ''}</span><button type="button" data-go="${esc(s.id)}">くわしく見る ↓</button><a class="gmap" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener noreferrer">Googleマップ ↗</a></div>`;
+}
+
+function setupLeaflet() {
+  if (!window.L) return;
+  mode = 'l';
   map = L.map('map', { zoomControl: true, attributionControl: true }).setView([36.2, 137.8], 5);
   map.attributionControl.setPrefix(false); // 地図の部品に最初から付いている印（国旗）を出さない
   L.tileLayer('https://tile.openstreetmap.jp/{z}/{x}/{y}.png', {
@@ -294,24 +308,81 @@ function setupMap() {
   map.on('moveend', () => { if (view === 'map') render(true); });
 }
 
+// Google マップの読み込みに失敗したとき（鍵の間違い・上限到達など）は無料の地図に切り替える
+function googleFallback() {
+  if (gFailed) return;
+  gFailed = true; map = null; mode = '';
+  $('map').innerHTML = '';
+  setupLeaflet(); fitKey = ''; render();
+}
+window.gm_authFailure = googleFallback;
+
+function setupGoogle() {
+  if (gLoading) return;
+  gLoading = true;
+  window.__gmReady = () => {
+    try {
+      mode = 'g';
+      map = new google.maps.Map($('map'), {
+        center: { lat: 36.2, lng: 137.8 }, zoom: 5,
+        mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false
+      });
+      gInfo = new google.maps.InfoWindow();
+      map.addListener('idle', () => { if (view === 'map') render(true); });
+      fitKey = ''; render();
+    } catch (e) { googleFallback(); }
+  };
+  const sc = document.createElement('script');
+  sc.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(GMAPS_KEY)}&language=ja&region=JP&loading=async&callback=__gmReady`;
+  sc.async = true;
+  sc.onerror = googleFallback;
+  document.head.appendChild(sc);
+}
+
+function setupMap() {
+  if (map) return;
+  if (GMAPS_KEY && !gFailed) setupGoogle(); else setupLeaflet();
+}
+
+function inView(s) {
+  if (!hasPos(s)) return false;
+  if (mode === 'g') { const b = map.getBounds(); return b ? b.contains({ lat: s.lat, lng: s.lng }) : true; }
+  return map.getBounds().contains([s.lat, s.lng]);
+}
+
 function drawPins(list) {
   if (!map) return;
-  layer.clearLayers();
-  const pts = [];
-  list.filter(hasPos).forEach(s => {
-    const color = cssVar(PIN[s.status] || PIN['不明']);
-    const m = L.circleMarker([s.lat, s.lng], { radius: 9, weight: 2, color: '#fff', fillColor: color, fillOpacity: .95 });
-    const label = (STATE_LABEL[s.status] || STATE_LABEL['不明'])[1];
-    m.bindPopup(`<div class="pop"><b>${esc(s.name)}</b><span>${esc(label)}${s.kind ? '・' + esc(s.kind) : ''}</span><button type="button" data-go="${esc(s.id)}">くわしく見る ↓</button><a class="gmap" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([s.name, s.address || s.city || s.pref].filter(Boolean).join(' '))}" target="_blank" rel="noopener noreferrer">Googleマップ ↗</a></div>`);
-    m.addTo(layer);
-    pts.push([s.lat, s.lng]);
-  });
+  const pts = list.filter(hasPos);
+  if (mode === 'g') {
+    gMarkers.forEach(m => m.setMap(null)); gMarkers = [];
+    pts.forEach(s => {
+      const m = new google.maps.Marker({
+        position: { lat: s.lat, lng: s.lng }, map, title: s.name,
+        icon: { path: google.maps.SymbolPath.CIRCLE, scale: 9, fillColor: cssVar(PIN[s.status] || PIN['不明']), fillOpacity: .95, strokeColor: '#fff', strokeWeight: 2 }
+      });
+      m.addListener('click', () => { gInfo.setContent(popHtml(s)); gInfo.open({ anchor: m, map }); });
+      gMarkers.push(m);
+    });
+  } else {
+    layer.clearLayers();
+    pts.forEach(s => {
+      L.circleMarker([s.lat, s.lng], { radius: 9, weight: 2, color: '#fff', fillColor: cssVar(PIN[s.status] || PIN['不明']), fillOpacity: .95 })
+        .bindPopup(popHtml(s)).addTo(layer);
+    });
+  }
   // 絞り込みを変えたときだけ、表示範囲をピンに合わせる
   const key = [region, pref, state, $('q').value].join('|');
-  if (key !== fitKey) {
-    fitKey = key;
-    if (pts.length === 1) map.setView(pts[0], 14);
-    else if (pts.length > 1) map.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
+  if (key === fitKey || !pts.length) return;
+  fitKey = key;
+  if (mode === 'g') {
+    if (pts.length === 1) { map.setCenter({ lat: pts[0].lat, lng: pts[0].lng }); map.setZoom(14); return; }
+    const b = new google.maps.LatLngBounds();
+    pts.forEach(s => b.extend({ lat: s.lat, lng: s.lng }));
+    map.fitBounds(b, 30);
+    google.maps.event.addListenerOnce(map, 'idle', () => { if (map.getZoom() > 14) map.setZoom(14); });
+  } else {
+    if (pts.length === 1) map.setView([pts[0].lat, pts[0].lng], 14);
+    else map.fitBounds(pts.map(s => [s.lat, s.lng]), { padding: [30, 30], maxZoom: 14 });
   }
 }
 
@@ -320,7 +391,7 @@ function setView(v) {
   $('vList').setAttribute('aria-pressed', v === 'list');
   $('vMap').setAttribute('aria-pressed', v === 'map');
   $('mapBox').hidden = v !== 'map';
-  if (v === 'map') { setupMap(); if (map) { map.invalidateSize(); fitKey = ''; } }
+  if (v === 'map') { setupMap(); if (map) { if (mode === 'l') map.invalidateSize(); fitKey = ''; } }
   render();
 }
 
@@ -339,9 +410,8 @@ function render(fromMap) {
   const all = list.length;
   if (view === 'map' && map) {
     if (!fromMap) drawPins(list);
-    const b = map.getBounds();
     const noPos = list.filter(s => !hasPos(s)).length;
-    list = list.filter(s => hasPos(s) && b.contains([s.lat, s.lng]));
+    list = list.filter(inView);
     $('mapHint').textContent = '地図を動かすと、見えている範囲のお店だけが下に並びます。ピンを押すと店名が出ます。' +
       (noPos ? `（住所が分からないため地図に出ていないお店：${noPos} 軒）` : '');
     $('count').textContent = data.shops.length ? `地図の範囲に ${list.length} 軒（条件に合うお店 ${all} 軒）` : '';
