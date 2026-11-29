@@ -127,6 +127,7 @@ details.log summary { cursor: pointer; font-weight: 700; font-size: .9rem; }
 .pop b { font-family: var(--font-display); font-size: .95rem; display: block; margin-bottom: 2px; }
 .pop span { font-size: .75rem; color: var(--muted); display: block; margin-bottom: 6px; }
 .pop button { font: inherit; font-size: .78rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); border: 0; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.pop .gmap { display: inline-block; margin-left: 6px; font-size: .78rem; font-weight: 700; color: var(--accent); text-decoration: none; background: var(--accent-soft); border-radius: 6px; padding: 4px 10px; }
 .card.flash { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
@@ -284,8 +285,10 @@ const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(
 function setupMap() {
   if (map || !window.L) return;
   map = L.map('map', { zoomControl: true, attributionControl: true }).setView([36.2, 137.8], 5);
-  L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
-    maxZoom: 18, attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>'
+  map.attributionControl.setPrefix(false); // 地図の部品に最初から付いている印（国旗）を出さない
+  L.tileLayer('https://tile.openstreetmap.jp/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
   }).addTo(map);
   layer = L.layerGroup().addTo(map);
   map.on('moveend', () => { if (view === 'map') render(true); });
@@ -299,7 +302,7 @@ function drawPins(list) {
     const color = cssVar(PIN[s.status] || PIN['不明']);
     const m = L.circleMarker([s.lat, s.lng], { radius: 9, weight: 2, color: '#fff', fillColor: color, fillOpacity: .95 });
     const label = (STATE_LABEL[s.status] || STATE_LABEL['不明'])[1];
-    m.bindPopup(`<div class="pop"><b>${esc(s.name)}</b><span>${esc(label)}${s.kind ? '・' + esc(s.kind) : ''}</span><button type="button" data-go="${esc(s.id)}">くわしく見る ↓</button></div>`);
+    m.bindPopup(`<div class="pop"><b>${esc(s.name)}</b><span>${esc(label)}${s.kind ? '・' + esc(s.kind) : ''}</span><button type="button" data-go="${esc(s.id)}">くわしく見る ↓</button><a class="gmap" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([s.name, s.address || s.city || s.pref].filter(Boolean).join(' '))}" target="_blank" rel="noopener noreferrer">Googleマップ ↗</a></div>`);
     m.addTo(layer);
     pts.push([s.lat, s.lng]);
   });
