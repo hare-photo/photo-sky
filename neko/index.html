@@ -451,7 +451,7 @@ fetch('shops.json', { cache: 'no-cache' })
     data.shops = (j.shops || []).slice().sort((a, b) => rank(a.pref) - rank(b.pref) || (a.city || '').localeCompare(b.city || '', 'ja') || (a.name || '').localeCompare(b.name || '', 'ja'));
     if (j.updated) $('updated').textContent = `最終更新：${j.updated}`;
     drawLog();
-    render();
+    if (location.hash === '#map') setView('map'); else render();
   })
   .catch(() => { $('list').innerHTML = '<div class="empty">お店の一覧を読み込めませんでした。少し待ってから開き直してください。</div>'; drawFilters(); });
 </script>
