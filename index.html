@@ -180,7 +180,14 @@ details.guide summary { cursor: pointer; font-weight: 700; font-size: .9rem; }
 /* 日ごとの一覧 */
 .list-title { font-family: var(--font-display); font-size: 1rem; margin: 4px 0 0; }
 details.day { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
-details.day > summary { list-style: none; cursor: pointer; padding: 10px 14px; display: grid; grid-template-columns: 6.2em 28px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; }
+details.day > summary { list-style: none; cursor: pointer; padding: 10px 10px 10px 14px; display: grid; grid-template-columns: 6.2em 28px minmax(0, 1fr) auto 22px; gap: 4px 10px; align-items: center; }
+/* 開くマーク：閉じているときは下向き、開いているときは上向き */
+.dr-open { grid-column: 5; grid-row: 1 / span 2; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); display: grid; place-items: center; }
+.dr-open svg { width: 14px; height: 14px; transition: transform .2s; }
+details.day[open] .dr-open svg { transform: rotate(180deg); }
+details.day > summary:hover .dr-open { background: var(--accent-soft); }
+.list-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.list-head .note { margin: 0; }
 details.day > summary::-webkit-details-marker { display: none; }
 details.day[open] > summary { border-bottom: 1px solid var(--line); }
 .dr-date { font-weight: 700; font-size: .9rem; white-space: nowrap; }
@@ -376,7 +383,10 @@ footer a { color: inherit; }
     </div>
   </details>
 
-  <h3 class="list-title" id="listTitle" hidden>日ごとの予報</h3>
+  <div class="list-head" id="listHead" hidden>
+    <h3 class="list-title" id="listTitle">日ごとの予報</h3>
+    <p class="note">日付の行を押すと、詳しい予報が開きます</p>
+  </div>
   <div id="days" style="display:grid;gap:10px"></div>
 
   <footer>
@@ -1257,6 +1267,10 @@ function renderDay(a, map, place, open) {
   sum.append(tp);
   const [pt, pc] = PILL[a.kind];
   sum.append(el("span", "pill dr-pill " + pc, pt));
+  const op = el("span", "dr-open");
+  op.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';  // このページで決めた矢印の絵だけ
+  sum.append(op);
+  sum.setAttribute("aria-label", `${dayLabel(a.date)}の詳しい予報を開く`);
   det.append(sum);
   // 中身は開いたときに作る（2週間ぶんでも軽く動くように）
   let built = false;
@@ -1396,7 +1410,7 @@ async function showPlace(place, opts = {}) {
     $("hscroll").scrollLeft = 0;
     const box = $("days"); box.textContent = "";
     days.forEach((a, i) => box.append(renderDay(a, map, place, mode === "two" ? i === 0 : mode === "date")));
-    $("listTitle").hidden = false;
+    $("listHead").hidden = false;
     setCompact(true);
     $("listTitle").textContent = mode === "week" ? "1週間の予報" : mode === "fortnight" ? "2週間の予報" : "日ごとの予報";
     setStatus("");
