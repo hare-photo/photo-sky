@@ -388,8 +388,19 @@ function layerJudge(r) {
   if (r.low <= 20 && r.high >= 30 && r.high <= 70) return "good";
   return null;
 }
-// 1時間ぶんの光のメモ（ルール3・4）
-function hourMemo(r) {
+// 1時間ぶんの光のメモ（ルール3・4）。太陽の光についてのメモなので、太陽が出ている時間だけ出す
+function hourMemo(r, light) {
+  const st = light && light.state ? light.state : light;
+  if (st === "below") return { text: "太陽は地平線の下（直接の光なし）", judge: null };
+  if (st === "night") return { text: "夜（直接の光なし）", judge: null };
+  if (st === "shade") return { text: "山の陰（直接の光なし）", judge: null };
+  const base = hourMemoDay(r);
+  // 1時間の途中で日が差し始める・終わるときは、その時刻を添える
+  if (light && light.from) base.text = `${light.from}から日が差す・` + base.text;
+  if (light && light.until) base.text = `${light.until}まで日が差す・` + base.text;
+  return base;
+}
+function hourMemoDay(r) {
   if (r.rain) return { text: CLOUD_BANDS[3].memo, judge: null };
   const j = layerJudge(r);
   if (j === "warn") return { text: "注意：" + LAYER_WARN.short, judge: j };
@@ -728,6 +739,28 @@ function terrainSun(iso, place, terrain) {
   };
 }
 const TERRAIN_MIN = 5;  // 平地との差がこの分数以上のときだけ表示する
+
+// その1時間の太陽の様子：day（出ている）/ shade（山の陰）/ below（地平線の下の薄明るい時間）/ night（夜）
+let CURRENT_TERRAIN = null;
+function sunlight(key, place) {
+  const { latitude: lat, longitude: lon } = place;
+  const base = jstDate(key.slice(0, 10), +key.slice(11, 13)).getTime();
+  let up = false;
+  const lit = [];  // 1分ごとに、日が当たっているか
+  for (let m = 0; m < 60; m++) {
+    const p = SunCalc.getPosition(new Date(base + m * 60000), lat, lon);
+    const app = apparentAlt(p.altitude * DEG) + 0.27;
+    if (app > 0) up = true;
+    lit.push(app > 0 && (!CURRENT_TERRAIN || app > horizonAt(CURRENT_TERRAIN.profile, (p.azimuth * DEG + 540) % 360)));
+  }
+  const first = lit.indexOf(true), last = lit.lastIndexOf(true);
+  if (first < 0) {
+    if (up) return { state: "shade" };
+    return { state: sunAlt(new Date(base + 1800000), lat, lon) > -18 ? "below" : "night" };
+  }
+  const t = (m) => fmtTime(new Date(base + m * 60000));
+  return { state: "day", from: first > 0 ? t(first) : null, until: last < 59 ? t(last + 1) : null };
+}
 const signed = (n) => (n > 0 ? "+" : "−") + Math.abs(n) + "分";
 
 // ================================================================
@@ -760,7 +793,7 @@ function analyzeDay(map, date, place, extra = {}) {
   if (kind !== "rain" && kind !== "none" && dayRows.some((r) => r.rain)) summary += "（日中に雨の時間帯あり）";
 
   const slots = [[srH, "早朝"], [12, "昼"], [evStart, "夕方前"], [ssH, "日没頃"]]
-    .filter(([hr]) => byHour[hr]).map(([hr, label]) => ({ hour: hr, label, r: byHour[hr], ...hourMemo(byHour[hr]) }));
+    .filter(([hr]) => byHour[hr]).map(([hr, label]) => ({ hour: hr, label, r: byHour[hr], ...hourMemo(byHour[hr], sunlight(keyOfHour(date, hr), place)) }));
 
   const night = nightInfo(date, lat, lon);
   const darkRows = [];
@@ -888,7 +921,7 @@ function renderHero(key) {
   }
   stats.title = "日照＝その1時間（60分）のうち、日が差す時間の予報";
   const left = el("div"); left.style.display = "grid"; left.style.gap = "8px";
-  const m = hourMemo(r);
+  const m = hourMemo(r, sunlight(key, place));
   left.append(stats, el("div", "memo" + (m.judge ? " " + m.judge : ""), m.text));
   grid.append(left, skyBox(r));
   hero.append(grid);
@@ -1282,6 +1315,7 @@ async function showPlace(place, opts = {}) {
     ]);
     if (my !== runId) return;
     if (terrain) TERRAIN_CACHE[keyOf(place)] = terrain;
+    CURRENT_TERRAIN = terrain;
     const days = [];
     for (let d = start; d <= end; d = addDays(d, 1)) days.push(analyzeDay(map, d, place, { path, terrain }));
     STATE = { place, map, days };
