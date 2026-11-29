@@ -254,7 +254,34 @@ table.tl td.rain { color: var(--rain); font-weight: 700; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .72rem; color: var(--muted); margin-top: 6px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 
-footer { font-size: .75rem; color: var(--muted); display: grid; gap: 4px; }
+footer { font-size: .75rem; color: var(--muted); }
+footer details.about summary { cursor: pointer; font-size: .8rem; }
+footer details.about[open] { display: grid; gap: 4px; }
+footer details.about span { display: block; margin-top: 4px; }
+/* たたんだ入力欄 */
+form.search.compact .geo, form.search.compact .free, form.search.compact .pick, form.search.compact .sep { display: none; }
+.changeplace { width: 100%; font-weight: 700; padding: 8px 14px; }
+/* 切り替えの見出し */
+.tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: -6px; }
+.tabs button { border: 0; border-radius: 8px 8px 0 0; background: transparent; padding: 6px 4px; font-size: .82rem; line-height: 1.25; color: var(--muted); text-align: center; word-break: keep-all; overflow-wrap: normal; }
+.tabs button[aria-selected="true"] { color: var(--ink); font-weight: 700; box-shadow: inset 0 -3px 0 var(--accent); }
+.terrain .tt { font-size: .74rem; color: var(--accent); }
+/* 撮影の時間帯：1時間1行 */
+.slotlist { display: grid; gap: 6px; }
+.slotrow { display: grid; grid-template-columns: 3.4em minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; text-align: left; padding: 8px 10px; border-radius: 10px; }
+.slotrow.is-good { border-color: var(--good); }
+.slotrow.is-warn { border-color: var(--warn); }
+.sr-time { display: grid; font-variant-numeric: tabular-nums; }
+.sr-time small { font-size: .7rem; color: var(--muted); }
+.sr-mid { display: grid; gap: 1px; min-width: 0; }
+.sr-wx { font-size: .76rem; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sr-memo { font-size: .84rem; overflow-wrap: anywhere; }
+.slotrow.is-good .sr-memo { color: var(--good); font-weight: 700; }
+.slotrow.is-warn .sr-memo { color: var(--warn); font-weight: 700; }
+.sr-right { display: grid; justify-items: end; gap: 2px; }
+.sr-right b { font-family: var(--font-display); font-size: 1.2rem; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.sr-layers { display: flex; gap: 2px; }
+.sr-layers span { font-size: .64rem; padding: 0 4px; border-radius: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 footer a { color: inherit; }
 @media (prefers-reduced-motion: no-preference) {
   .hero, details.day { animation: rise .35s ease-out both; }
@@ -273,6 +300,7 @@ footer a { color: inherit; }
   </header>
 
   <form class="search" id="search" autocomplete="off">
+    <button type="button" class="changeplace" id="changePlace" hidden>場所を変える・探す</button>
     <button type="button" class="geo" id="geo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>現在地で調べる</button>
     <div class="free">
       <label for="place">スポット名・駅名で探す</label>
@@ -352,12 +380,14 @@ footer a { color: inherit; }
   <div id="days" style="display:grid;gap:10px"></div>
 
   <footer>
+    <details class="about"><summary>データと計算について</summary>
     <span>雲・天気・気温・風：気象庁の数値予報（MSM・GSM）を Open-Meteo の気象庁専用窓口から取得（およそ10日先まで）。それより先は欧州中期予報センター（ECMWF）の予報で補い「参考」と表示。</span>
     <span>降水確率：気象庁の窓口では配信されていないため、欧州中期予報センター（ECMWF）の予報から。</span>
     <span>マジックアワー：ゴールデンアワー＝太陽が地平線の上6度〜下4度、ブルーアワー＝下4度〜下6度。星空の暗い時間＝太陽が地平線の下18度より低い時間。太陽と月の計算は SunCalc。山や建物の影は考えていません。</span>
     <span>日照：その1時間（60分）のうち日が差す時間の予報（気象庁）。光の通り道：日の出・日の入りの方角へ20・50・100km先の下層の雲。地形の目安：標高データ（約90mごと、Open-Meteo）から、太陽が山の稜線を越える時刻を計算（建物や木は含まず、平地との差が5分以上のときだけ表示）。</span>
     <span>スポット検索：<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>（Nominatim）。市区町村の一覧：Geolonia 住所データ。</span>
     <span>お気に入りと最近見た場所は、この端末のこのブラウザの中だけに保存されます。</span>
+    </details>
   </footer>
 </div>
 
@@ -1011,7 +1041,7 @@ function renderTimeline(a, map, place) {
   const nowKey = jstHourKey(new Date());
 
   const wrap = el("div");
-  wrap.append(el("p", "section-title", "空のタイムライン（4時〜翌朝6時・マスを押すと上の大きなカードに表示）"));
+  wrap.append(el("p", "note", "4時〜翌朝6時。マスを押すと上の大きなカードにその時間を表示します。"));
   const sc = el("div", "tl-scroll"), tbl = el("table", "tl");
   const thead = el("thead");
   const dr = el("tr"); dr.append(el("th"));
@@ -1058,10 +1088,15 @@ function renderTimeline(a, map, place) {
             el("span", null, "数字＝％の10の位（7＝70%台）"), el("span", null, "日照＝日が差す時間（濃いほど長い）"));
   wrap.append(lg);
   const ssIdx = cols.findIndex(([d, h]) => d === a.date && h === a.ssH);
-  requestAnimationFrame(() => { sc.scrollLeft = Math.max(0, (ssIdx - 4) * 30); });
+  const toSunset = () => { sc.scrollLeft = Math.max(0, (ssIdx - 4) * 30); };
+  requestAnimationFrame(toSunset);
+  new IntersectionObserver((es, ob) => { if (es.some((e) => e.isIntersecting)) { toSunset(); ob.disconnect(); } }).observe(sc);
   return wrap;
 }
 
+// 日ごとの詳しい欄：上に判定（いつも表示）、下は見出しを押して切り替える
+// 「\u200b」は、折り返してよい場所の目印（画面には出ない）
+const DAY_TABS = [["magic", "マジック\u200bアワー"], ["slots", "撮影の\u200b時間帯"], ["stars", "星空"], ["timeline", "タイム\u200bライン"]];
 function renderDayBody(a, map, place) {
   const body = el("div", "day-body");
   const sun = el("div", "sun");
@@ -1074,14 +1109,15 @@ function renderDayBody(a, map, place) {
   if (a.terrainFailed) body.append(el("div", "note", "地形の目安（山による日の出・日の入りのずれ）は、いま計算できませんでした。少し時間をおいて読み込み直すと表示されます。"));
   if (tr) {
     const lines = [];
-    if (!tr.rise) lines.push("地形の目安：朝のうちは山の陰で、日が当たらない可能性があります");
-    else if (Math.abs(tr.riseDiff) >= TERRAIN_MIN) lines.push(`地形の目安：山を越えて日が当たる ${fmtTime(tr.rise)}${tr.riseEdge ? "以降" : ""}（平地より${signed(tr.riseDiff)}${tr.riseEdge ? "以上" : ""}）`);
-    if (!tr.set) lines.push("地形の目安：夕方は早くから山の陰に入る可能性があります");
-    else if (Math.abs(tr.setDiff) >= TERRAIN_MIN) lines.push(`地形の目安：山に日が隠れる ${fmtTime(tr.set)}${tr.setEdge ? "以前" : ""}（平地より${signed(tr.setDiff)}${tr.setEdge ? "以上" : ""}）`);
+    if (!tr.rise) lines.push("朝のうちは山の陰で、日が当たらない可能性があります");
+    else if (Math.abs(tr.riseDiff) >= TERRAIN_MIN) lines.push(`山を越えて日が当たる ${fmtTime(tr.rise)}${tr.riseEdge ? "以降" : ""}（平地より${signed(tr.riseDiff)}${tr.riseEdge ? "以上" : ""}）`);
+    if (!tr.set) lines.push("夕方は早くから山の陰に入る可能性があります");
+    else if (Math.abs(tr.setDiff) >= TERRAIN_MIN) lines.push(`山に日が隠れる ${fmtTime(tr.set)}${tr.setEdge ? "以前" : ""}（平地より${signed(tr.setDiff)}${tr.setEdge ? "以上" : ""}）`);
     if (lines.length) {
       const tbox = el("div", "terrain");
+      tbox.append(el("b", "tt", "地形の目安"));
       lines.forEach((l) => tbox.append(el("div", null, l)));
-      tbox.append(el("div", "note", "標高データ（約90mごと）から計算。建物や木は入っていません。"));
+      tbox.title = "標高データ（約90mごと）から計算。建物や木は入っていません。";
       body.append(tbox);
     }
   }
@@ -1091,9 +1127,24 @@ function renderDayBody(a, map, place) {
   v.append(el("span", "pill " + pc, pt), el("p", null, a.summary));
   body.append(v);
 
+  // ---- 切り替えの見出し ----
+  const tabs = el("div", "tabs"); tabs.setAttribute("role", "tablist");
+  const panels = {};
+  const show = (id) => {
+    store("dayTab", id);
+    tabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === id)));
+    for (const [k, pnl] of Object.entries(panels)) pnl.hidden = k !== id;
+  };
+  for (const [id, label] of DAY_TABS) {
+    const b = el("button", null, label); b.type = "button"; b.dataset.tab = id; b.setAttribute("role", "tab");
+    b.addEventListener("click", () => show(id));
+    tabs.append(b);
+  }
+  body.append(tabs);
+
+  // マジックアワー
   const cloudAt = (d) => { if (!d || isNaN(d)) return ""; const r = map[jstHourKey(d)]; return r ? `雲${r.cloud}%` : ""; };
-  const mg = el("div");
-  mg.append(el("p", "section-title", "マジックアワー"));
+  const mg = el("div", "panel");
   const pair = el("div", "pair");
   for (const [title, part, order] of [["朝", a.magic.morning, ["blue", "gold"]], ["夕方", a.magic.evening, ["gold", "blue"]]]) {
     const tile = el("div", "tile");
@@ -1111,7 +1162,7 @@ function renderDayBody(a, map, place) {
       const vals = isMorning ? a.path.rise : a.path.set, b = isMorning ? a.path.bR : a.path.bS;
       if (vals.some(Boolean)) {
         const pbox = el("div", "pathline");
-        pbox.append(el("span", "pl-title", `光の通り道：${isMorning ? "日の出" : "日の入り"}の方角（${compass(b)}）の下層の雲`));
+        pbox.append(el("span", "pl-title", `光の通り道：${compass(b)}の方角の下層の雲`));
         const cells = el("div", "pl-cells");
         PATH_KM.forEach((km, i) => {
           const v = vals[i];
@@ -1128,28 +1179,39 @@ function renderDayBody(a, map, place) {
     }
     pair.append(tile);
   }
-  mg.append(pair); body.append(mg);
+  mg.append(pair); panels.magic = mg;
 
+  // 撮影の時間帯（1時間1行）
+  const sp = el("div", "panel");
   if (a.slots.length) {
-    const sw = el("div");
-    sw.append(el("p", "section-title", "撮影の時間帯（押すと上の大きなカードに表示）"));
-    const slots = el("div", "slots");
+    const list = el("div", "slotlist");
     for (const s of a.slots) {
-      const box = el("button", "slot" + (s.judge === "good" ? " is-good" : s.judge === "warn" ? " is-warn" : "")); box.type = "button";
-      box.append(el("div", "slot-time", `${String(s.hour).padStart(2, "0")}:00 ${s.label}`));
-      const wx = el("div", "slot-wx"); wx.append(el("span", null, weatherName(s.r.code, s.r.cloud)), el("span", "total", s.r.cloud + "%"));
-      box.append(wx, skyBox(s.r));
-      box.append(el("div", "slot-meta", `${Math.round(s.r.temp)}℃（体感${Math.round(s.r.feel)}℃）・風 ${s.r.wind.toFixed(1)}m・降水${popText(s.r.pop)}`));
-      box.append(el("div", "slot-memo", s.text));
-      box.addEventListener("click", () => { selectHour(keyOfHour(a.date, s.hour), true); $("hero").scrollIntoView({ block: "start", behavior: "smooth" }); });
-      slots.append(box);
+      const row = el("button", "slotrow" + (s.judge === "good" ? " is-good" : s.judge === "warn" ? " is-warn" : "")); row.type = "button";
+      const t = el("span", "sr-time"); t.append(el("b", null, `${String(s.hour).padStart(2, "0")}:00`), el("small", null, s.label));
+      const mid = el("span", "sr-mid");
+      mid.append(el("span", "sr-wx", `${weatherName(s.r.code, s.r.cloud)}・${Math.round(s.r.temp)}℃（体感${Math.round(s.r.feel)}℃）・風${s.r.wind.toFixed(1)}m・降水${popText(s.r.pop)}`));
+      mid.append(el("span", "sr-memo", s.text));
+      const right = el("span", "sr-right");
+      right.append(el("b", null, s.r.cloud + "%"));
+      const lay = el("span", "sr-layers");
+      for (const [name, val, token] of [["上", s.r.high, "--cloud-high"], ["中", s.r.mid, "--cloud-mid"], ["下", s.r.low, "--cloud-low"]]) {
+        const c = el("span", null, `${name}${val}`);
+        c.style.background = mix(token, val * 0.9, "--sky-day");
+        if (val >= 55) c.style.color = "var(--surface)";
+        lay.append(c);
+      }
+      right.append(lay);
+      row.append(t, mid, right);
+      row.addEventListener("click", () => { selectHour(keyOfHour(a.date, s.hour), true); $("hero").scrollIntoView({ block: "start", behavior: "smooth" }); });
+      list.append(row);
     }
-    sw.append(slots); body.append(sw);
-  }
+    sp.append(list, el("div", "note", "行を押すと、上の大きなカードにその時間を表示します。全雲量の下は 上層・中層・下層 の雲量（%）。"));
+  } else sp.append(el("div", "note", "この日の時間帯の予報はまだありません。"));
+  panels.slots = sp;
 
+  // 星空
   const n = a.night;
-  const sw = el("div");
-  sw.append(el("p", "section-title", "星空（この日の夜）"));
+  const stp = el("div", "panel");
   const pair2 = el("div", "pair");
   const t1 = el("div", "tile");
   t1.append(el("h4", null, "暗い時間と月"));
@@ -1165,9 +1227,16 @@ function renderDayBody(a, map, place) {
     const avg = (k) => Math.round(a.darkRows.reduce((s, r) => s + r[k], 0) / a.darkRows.length);
     t2.append(el("div", "note", `暗い時間の雲量 平均${avg("cloud")}%（上層${avg("high")}%・中層${avg("mid")}%・下層${avg("low")}%）`));
   } else t2.append(el("div", "note", "暗い時間の雲の予報はまだありません"));
-  pair2.append(t1, t2); sw.append(pair2); body.append(sw);
+  pair2.append(t1, t2); stp.append(pair2); panels.stars = stp;
 
-  body.append(renderTimeline(a, map, place));
+  // タイムライン
+  const tlp = el("div", "panel");
+  tlp.append(renderTimeline(a, map, place));
+  panels.timeline = tlp;
+
+  for (const [id] of DAY_TABS) body.append(panels[id]);
+  const saved = store("dayTab");
+  show(DAY_TABS.some(([id]) => id === saved) ? saved : "magic");
   return body;
 }
 
@@ -1328,6 +1397,7 @@ async function showPlace(place, opts = {}) {
     const box = $("days"); box.textContent = "";
     days.forEach((a, i) => box.append(renderDay(a, map, place, mode === "two" ? i === 0 : mode === "date")));
     $("listTitle").hidden = false;
+    setCompact(true);
     $("listTitle").textContent = mode === "week" ? "1週間の予報" : mode === "fortnight" ? "2週間の予報" : "日ごとの予報";
     setStatus("");
   } catch (e) {
@@ -1392,6 +1462,12 @@ $("pref").addEventListener("change", () => fillCities($("pref").value));
 $("city").addEventListener("change", () => { const p = areaPlace(); if (p) { $("alts").hidden = true; showPlace(p); } });
 $("search").addEventListener("submit", (e) => { e.preventDefault(); searchText(); });
 $("geo").addEventListener("click", useLocation);
+// 場所を選んだあとは入力欄をたたむ（「場所を変える・探す」で開く）
+function setCompact(on) {
+  $("search").classList.toggle("compact", on);
+  $("changePlace").hidden = !on;
+}
+$("changePlace").addEventListener("click", () => { setCompact(false); $("place").focus(); });
 $("favBtn").addEventListener("click", () => { if (lastPlace) toggleFav(lastPlace, !isFav(lastPlace)); });
 
 if (!store("guideSeen")) { $("guide").open = true; store("guideSeen", 1); }
