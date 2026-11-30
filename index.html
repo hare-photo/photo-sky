@@ -38,6 +38,7 @@
   --cloud-all: #18222e;
   --cell-empty: #e4eaf0;
   --sky-day: #cfe3f5;
+  --sun-day: #f7dc5c;       /* マジックアワーの帯の昼：太陽の黄色 */
   --sky-gold: #f2b56b;
   --sky-blue: #4f79c4;
   --sky-twi: #2c3f6b;
@@ -56,7 +57,7 @@
     --accent: #f0a25e; --accent-soft: #3a2a1c; --good: #6fd3a5; --good-soft: #17352a;
     --warn: #f59a7a; --warn-soft: #3d221a; --rain: #84aee6;
     --cloud-high: #a9c6ea; --cloud-mid: #7f97b2; --cloud-low: #c6d1dd; --cloud-all: #e8edf3;
-    --cell-empty: #222c3a; --sky-day: #5f86b0; --sky-gold: #d98f45; --sky-blue: #3a5fa3;
+    --cell-empty: #222c3a; --sky-day: #5f86b0; --sun-day: #d8b93a; --sky-gold: #d98f45; --sky-blue: #3a5fa3;
     --sky-twi: #22325a; --sky-night: #070b14; --moon: #e9d98a; color-scheme: dark;
   }
 }
@@ -65,7 +66,7 @@
   --accent: #f0a25e; --accent-soft: #3a2a1c; --good: #6fd3a5; --good-soft: #17352a;
   --warn: #f59a7a; --warn-soft: #3d221a; --rain: #84aee6;
   --cloud-high: #a9c6ea; --cloud-mid: #7f97b2; --cloud-low: #c6d1dd; --cloud-all: #e8edf3;
-  --cell-empty: #222c3a; --sky-day: #5f86b0; --sky-gold: #d98f45; --sky-blue: #3a5fa3;
+  --cell-empty: #222c3a; --sky-day: #5f86b0; --sun-day: #d8b93a; --sky-gold: #d98f45; --sky-blue: #3a5fa3;
   --sky-twi: #22325a; --sky-night: #070b14; --moon: #e9d98a; color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -107,6 +108,10 @@ input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-v
 button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 14px; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 700; padding: 10px 18px; }
 .days { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pickdays { display: grid; gap: 6px; }
+.pd-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.pd-list button { font-size: .82rem; padding: 5px 10px; border-radius: 999px; }
+.pd-list button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 700; }
 .days button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 700; }
 .geo { width: 100%; font-weight: 700; display: flex; justify-content: center; gap: 8px; align-items: center; padding: 10px 14px; }
 .geo svg { width: 18px; height: 18px; flex: none; }
@@ -418,7 +423,11 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
       <button type="button" data-mode="two" aria-pressed="true">今日・明日</button>
       <button type="button" data-mode="week" aria-pressed="false">1週間</button>
       <button type="button" data-mode="fortnight" aria-pressed="false">2週間</button>
-      <input type="date" id="date" aria-label="日付を選ぶ">
+      <button type="button" data-mode="pick" aria-pressed="false">日付を選ぶ</button>
+    </div>
+    <div class="pickdays" id="pickDays" hidden>
+      <span class="note">見たい日を押してください（いくつでも選べます。もう一度押すと外れます）</span>
+      <div class="pd-list" id="pdList"></div>
     </div>
     <div class="chips fav" id="favs" hidden></div>
     <div class="chips" id="recent" hidden></div>
@@ -1143,7 +1152,7 @@ function magicBar(date, place, selKey) {
     const [tok] = skyPhase(sunAlt(new Date(t0 + (m + 2.5) * 60000), lat, lon));
     if (run && run.tok === tok) run.len += 5;
     else { run = { tok, len: 5 }; const s = el("span"); s.dataset.tok = tok; bar.append(s); run.node = s; }
-    run.node.style.flexGrow = run.len; run.node.style.background = `var(${tok})`;
+    run.node.style.flexGrow = run.len; run.node.style.background = `var(${tok === "--sky-day" ? "--sun-day" : tok})`;
   }
   const st = sunTimes(date, lat, lon);
   for (const [t, cls] of [[st.sunrise, "tick"], [st.sunset, "tick"]]) {
@@ -1569,13 +1578,34 @@ function areaPlace() {
   return row ? { admin1: pref, sub: "", name: row[0], latitude: row[1], longitude: row[2] } : null;
 }
 
+// 表示する日の一覧（並んだ日付の文字列）
+const PICKED = new Set();
 function range() {
   const today = tokyoToday();
-  if (mode === "week") return [today, addDays(today, 6)];
-  if (mode === "fortnight") return [today, addDays(today, 13)];
-  if (mode === "date" && $("date").value) return [$("date").value, $("date").value];
-  return [today, addDays(today, 1)];
+  const span = (n) => Array.from({ length: n }, (_, i) => addDays(today, i));
+  if (mode === "week") return span(7);
+  if (mode === "fortnight") return span(14);
+  if (mode === "pick" && PICKED.size) return [...PICKED].filter((d) => d >= today).sort();
+  return span(2);
 }
+function renderPickDays() {
+  const box = $("pdList"); box.textContent = "";
+  const today = tokyoToday();
+  for (const d of [...PICKED]) if (d < today) PICKED.delete(d);
+  for (let i = 0; i < 14; i++) {
+    const d = addDays(today, i);
+    const b = el("button", null, i === 0 ? "今日" : i === 1 ? "明日" : shortDay(d)); b.type = "button";
+    b.setAttribute("aria-pressed", String(PICKED.has(d)));
+    b.addEventListener("click", () => {
+      if (PICKED.has(d)) PICKED.delete(d); else PICKED.add(d);
+      b.setAttribute("aria-pressed", String(PICKED.has(d)));
+      clearTimeout(pickTimer);
+      if (PICKED.size) pickTimer = setTimeout(rerun, 700);   // 続けて押せるよう、少し待ってから読み込む
+    });
+    box.append(b);
+  }
+}
+let pickTimer = null;
 function setStatus(text, isError) { const s = $("status"); s.textContent = text || ""; s.className = "status" + (isError ? " error" : ""); s.hidden = !text; }
 
 let lastPlace = null, runId = 0, LOADED = null;
@@ -1596,7 +1626,7 @@ async function showPlace(place, opts = {}) {
   if (!opts.noHistory) remember(place);
   $("empty").hidden = true;
   updateFavBtn();
-  const [start, end] = range();
+  const dates = range(), start = dates[0], end = dates[dates.length - 1];
   setStatus("予報を取得しています…");
   $("placeName").textContent = place.sub ? `${place.admin1}${place.sub} ${place.name}` : `${place.admin1}${place.name}`;
   $("coord").textContent = `北緯 ${place.latitude.toFixed(3)} / 東経 ${place.longitude.toFixed(3)}`;
@@ -1613,10 +1643,10 @@ async function showPlace(place, opts = {}) {
     if (raw) TERRAIN_CACHE[tk] = raw;
     EYE = +(store("eye:" + tk) || 1.5);
     syncEye();
-    LOADED = { place, map, sky, raw, start, end };
+    LOADED = { place, map, sky, raw, start, end, dates };
     renderResults(null);
     setCompact(true);
-    $("listTitle").textContent = mode === "week" ? "1週間の予報" : mode === "fortnight" ? "2週間の予報" : "日ごとの予報";
+    $("listTitle").textContent = mode === "week" ? "1週間の予報" : mode === "fortnight" ? "2週間の予報" : mode === "pick" ? "選んだ日の予報" : "日ごとの予報";
     setStatus("");
   } catch (e) {
     if (my !== runId) return;
@@ -1626,14 +1656,14 @@ async function showPlace(place, opts = {}) {
 }
 // 取ってきた予報から、画面全体を作る（見る高さを変えたときは、選んだ時間と開いた日をそのままに作り直す）
 function renderResults(keepKey) {
-  const { place, map, sky, raw, start, end } = LOADED;
+  const { place, map, sky, raw, start, dates } = LOADED;
   SKY = sky;
   CURRENT_TERRAIN = raw ? terrainProfile(raw, EYE) : null;
   $("coord").textContent = `北緯 ${place.latitude.toFixed(3)} / 東経 ${place.longitude.toFixed(3)}` + (raw ? ` / 標高 約${Math.round(raw.ground)}m` : "");
   $("eyeRow").hidden = !raw;
   const openDates = new Set([...document.querySelectorAll("#days details.day[open]")].map((d) => d.dataset.date));
   const days = [];
-  for (let d = start; d <= end; d = addDays(d, 1)) days.push(analyzeDay(map, d, place, { terrain: CURRENT_TERRAIN }));
+  for (const d of dates) days.push(analyzeDay(map, d, place, { terrain: CURRENT_TERRAIN }));
   STATE = { place, map, days };
   // 大きなカードと時間ごと：今日を含むなら「いま」から、そうでなければその日の朝4時から
   const nowKey = jstHourKey(new Date());
@@ -1645,7 +1675,7 @@ function renderResults(keepKey) {
   selectHour(sel, false);
   $("hscroll").scrollLeft = keepKey ? scroll : 0;
   const box = $("days"); box.textContent = "";
-  days.forEach((a, i) => box.append(renderDay(a, map, place, keepKey ? openDates.has(a.date) : (mode === "two" ? i === 0 : mode === "date"))));
+  days.forEach((a, i) => box.append(renderDay(a, map, place, keepKey ? openDates.has(a.date) : (mode === "two" || mode === "pick" ? i === 0 : false))));
   $("listHead").hidden = false;
 }
 $("eye").addEventListener("change", () => {
@@ -1704,9 +1734,12 @@ function setMode(m) {
   mode = m;
   document.querySelectorAll(".days button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
 }
-document.querySelectorAll(".days button").forEach((b) => b.addEventListener("click", () => { setMode(b.dataset.mode); $("date").value = ""; rerun(); }));
-$("date").addEventListener("change", () => { if ($("date").value) { setMode("date"); rerun(); } });
-$("date").min = tokyoToday(); $("date").max = addDays(tokyoToday(), 13);
+document.querySelectorAll(".days button").forEach((b) => b.addEventListener("click", () => {
+  setMode(b.dataset.mode);
+  $("pickDays").hidden = b.dataset.mode !== "pick";
+  if (b.dataset.mode === "pick") { renderPickDays(); if (PICKED.size) rerun(); return; }
+  rerun();
+}));
 $("pref").addEventListener("change", () => fillCities($("pref").value));
 $("city").addEventListener("change", () => { const p = areaPlace(); if (p) { $("alts").hidden = true; showPlace(p); } });
 $("search").addEventListener("submit", (e) => { e.preventDefault(); searchText(); });
