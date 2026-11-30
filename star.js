@@ -38,8 +38,9 @@
   }
 
   // ---- Step 2：7項目の点（それぞれ 0〜1）----
-  // 重み：月明かり・雲（最重視）25、透明度 15、暗さ・風・結露 10、光害 5（合計100）
-  const WEIGHTS = { moon: 25, cloud: 25, dark: 10, clarity: 15, wind: 10, dew: 10, light: 5 };
+  // 重み：月明かり・雲（最重視）25、透明度・光害 15、暗さ・風・結露 10（合計を100に割り直して点にする）
+  //   光害は、街なかでは天の川がほぼ見えないため、他の項目と同じくらい効くよう15にしている
+  const WEIGHTS = { moon: 25, cloud: 25, dark: 10, clarity: 15, wind: 10, dew: 10, light: 15 };
 
   // 1. 月明かり：沈んでいる、または照度10%以下なら満点。
   //    それより明るいと減点し、月が高いほど減点を大きくする（低い月は大気で弱まるため）
@@ -95,9 +96,11 @@
     return ramp(x.temp - dew, 3, 0);
   }
   // 7. 光害：ボートル 1〜3 か SQM 21.5 以上で満点（データがなければ null＝評価から外す）
+  //    score（0〜1）を直接渡すこともできる（ページでは「空の暗さ」の4段階を点に置き換えて渡している）
   function scoreLight(x) {
     const lp = x.lightPollution;
     if (!lp) return null;
+    if (lp.score != null) return clamp(lp.score);
     if (lp.sqm != null) return ramp(lp.sqm, 21.5, 18);
     if (lp.bortle != null) return lp.bortle <= 3 ? 1 : ramp(lp.bortle, 3, 9);
     return null;
@@ -116,6 +119,8 @@
     let sum = 0, wsum = 0;
     for (const [k, v] of Object.entries(items)) if (v != null) { sum += WEIGHTS[k] * v; wsum += WEIGHTS[k]; }
     let total = wsum ? Math.round((100 * sum) / wsum) : 0;
+    // 街明かりが強い場所は、ほかの条件が良くても上限をかける（cap を渡したとき）
+    if (x.lightPollution && x.lightPollution.cap != null) total = Math.min(total, x.lightPollution.cap);
     const ng = cutReasons(x);
     if (ng.length) total = Math.min(total, NG_CAP);
     return { score: total, ng, items, flags: flags(x) };

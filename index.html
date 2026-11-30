@@ -193,6 +193,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .star-h b { font-size: .92rem; }
 .star-h i { position: absolute; top: -4px; right: 2px; font-style: normal; font-size: .7rem; color: #f3c94a; }
 .star-warn { font-size: .8rem; color: var(--warn); }
+.lp-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: .8rem; color: var(--muted); }
+.lp-row select { width: 100%; font-size: 16px; padding: 6px 10px; }
 .star-warn b { margin-right: 2px; }
 .star-line small { font-weight: 500; }
 .pl-sum.star-line.ok { color: #2d4f8f; }
@@ -548,7 +550,7 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
     <span>降水確率：気象庁の窓口では配信されていないため、欧州中期予報センター（ECMWF）の予報から。</span>
     <span>マジックアワー：ゴールデンアワー＝太陽が地平線の上6度〜下4度、ブルーアワー＝下4度〜下6度。雲の流れ：雲がある高さ（約1.5km、中くらいの雲が多いときは約3km）の風の速さ（気象庁）。時速18km未満＝ゆっくり、54km以上＝速い。地図の雲の色：高い雲だけ＝薄い雲、低い雲か中くらいの雲が30%以上＝やや厚い、60%以上＝厚い。太陽と月の計算は SunCalc。山の影は「地形の目安」で計算し、建物の影は考えていません。</span>
     <span>光の角度：太陽の高さ・光が来る方角・影の長さ（背丈の何倍か）は、太陽の位置から計算した事実の数字です。「斜光」「夕焼け」の言葉は、太陽の高さが6°以下の時間（ゴールデンアワー）だけに使います。正午の太陽の高さは、その場所の夏至・冬至の正午と並べて表示します。</span>
-    <span>星空：太陽高度が−18度より高い・全雲量30%超・降水確率10%超・月（地平線より上で照度30%超）のどれかに当たる時間は「撮影不向き」（20点以下）。それ以外は、月明かり・雲（上層雲を含む）各25、大気の透明度（視程・湿度）15、空の暗さ・風（上空300hPaの風を含む）・結露（気温と露点の差）各10、光害5の配分で100点満点（取れない項目は除いて配分し直す。光害はまだ未対応）。天の川ベストタイム＝太陽−18度以下・月が沈んでいるか照度10%以下・全雲量15%以下が続く時間。</span>
+    <span>星空：太陽高度が−18度より高い・全雲量30%超・降水確率10%超・月（地平線より上で照度30%超）のどれかに当たる時間は「撮影不向き」（20点以下）。街明かりが「街なか」の場所は最高55点・「町・郊外」は最高80点とし、「街なか」では天の川ベストタイムを出さない。それ以外は、月明かり・雲（上層雲を含む）各25、大気の透明度（視程・湿度）・街明かり各15、空の暗さ・風（上空300hPaの風を含む）・結露（気温と露点の差）各10の割合で100点満点に（取れない項目は除いて配分し直す）。街明かりは NASA の夜の衛星写真（Black Marble 2016、NASA GIBS）からまわり100kmの明かりを近いほど重く数えて「街なか・町・郊外・田舎・山奥・離島」の4段階に推定（手で選び直せます）。天の川ベストタイム＝太陽−18度以下・月が沈んでいるか照度10%以下・全雲量15%以下が続く時間。</span>
     <span>日照：その1時間（60分）のうち日が差す時間の予報（気象庁）。地形の目安：国土地理院の標高データ（近くは約10mごと、立っている地点は分かる所では約5mごと）から、全方位32km先までの山の稜線を調べ、太陽が稜線を越える時刻を計算。「見る高さ」を選ぶと、その高さから見た稜線で計算し直します（建物や木は含まず、平地との差が5分以上のときだけ表示）。</span>
     <span>地図：Google マップ（読み込めないときは<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>の地図）。太陽は見える？：その時間の太陽を見上げた線が、低い雲（約1km）・中くらいの雲（約4km）・高い雲（約8km）の高さを通る空の場所を計算し（地球の丸みも入れる）、そこの雲の予報（気象庁、8・25・60km先と真上）で判定。低い雲か中くらいの雲が60%以上で「隠れやすい」、低い雲20%以下かつ中くらいの雲30%未満で「見えやすい」。60kmより遠くを通るときは60km先の予報で代用。周りの雲：選んだ場所を中心に15kmごと・縦横5地点の、気象庁の予報。</span>
     <span>スポット検索：<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>（Nominatim）。市区町村の一覧：Geolonia 住所データ。</span>
@@ -1078,12 +1080,73 @@ const signed = (n) => (n > 0 ? "+" : "−") + Math.abs(n) + "分";
 // ================================================================
 // 星空撮影（判定の中身は star.js。ここでは予報と太陽・月の位置を集めて渡し、結果を並べる）
 // ================================================================
+// ---- 空の暗さ（街明かり）----
+// NASA の夜の衛星写真（Black Marble 2016）から、まわり100kmの明かりを、近いほど重く数えて推定する。
+// 空の明るさは遠くの街の明かりでも上がる（光が空で散らばる）ため、距離の2.5乗で弱まる重みをかけて足し合わせる。
+// 目安（実際の場所で確かめた値）：東京タワー4.9・八尾4.3／尾道1.3・高山1.0／美ヶ原0.15／上高地0.04・五島0.005
+const LP_LEVELS = [
+  { id: "city", name: "街なか", score: 0.05, min: 2.5, cap: 55 },   // cap：その場所の点数の上限
+  { id: "town", name: "町・郊外", score: 0.35, min: 0.5, cap: 80 },
+  { id: "rural", name: "田舎", score: 0.7, min: 0.08 },
+  { id: "dark", name: "山奥・離島", score: 1, min: -1 },
+];
+const GLOW_Z = 7, GLOW_KM = 100;
+async function imagePixels(url) {
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const blob = await res.blob();
+  const img = window.createImageBitmap ? await createImageBitmap(blob) : await new Promise((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ng; i.src = URL.createObjectURL(blob); });
+  const cv = document.createElement("canvas"); cv.width = cv.height = 256;
+  const cx = cv.getContext("2d", { willReadFrequently: true });
+  cx.drawImage(img, 0, 0);
+  return cx.getImageData(0, 0, 256, 256).data;
+}
+async function fetchGlow(place) {
+  const { latitude: lat, longitude: lon } = place;
+  const ck = `glow1:${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const cached = store(ck);
+  if (cached != null) return cached;
+  const n = 256 * 2 ** GLOW_Z, s = Math.sin(lat / DEG);
+  const X0 = (lon + 180) / 360 * n, Y0 = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
+  const kmpp = 40075 * Math.cos(lat / DEG) / n, r = Math.ceil(GLOW_KM / kmpp);
+  const tiles = {};
+  const keys = new Set();
+  for (const dy of [-r, r]) for (const dx of [-r, r]) keys.add(`${Math.floor((X0 + dx) / 256)}/${Math.floor((Y0 + dy) / 256)}`);
+  await Promise.all([...keys].map(async (k) => {
+    const [x, y] = k.split("/");
+    tiles[k] = await imagePixels(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/${GLOW_Z}/${y}/${x}.png`).catch(() => null);
+  }));
+  let total = 0;
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    const d = Math.hypot(dx, dy) * kmpp;
+    if (d > GLOW_KM) continue;
+    const X = Math.floor(X0 + dx), Y = Math.floor(Y0 + dy);
+    const px = tiles[`${Math.floor(X / 256)}/${Math.floor(Y / 256)}`];
+    if (!px) continue;
+    const i = ((Y & 255) * 256 + (X & 255)) * 4;
+    const lum = Math.max(0, 0.3 * px[i] + 0.6 * px[i + 1] + 0.1 * px[i + 2] - 40) / 215;   // 暗い地面の色は数えない
+    total += lum / (d + 1.5) ** 2.5;
+  }
+  const v = Math.round(total * 1000) / 1000;
+  store(ck, v);
+  return v;
+}
+const glowLevel = (v) => LP_LEVELS.find((l) => v >= l.min);
+// いまの場所の空の暗さ：手で選んだもの → なければ推定
+let GLOW = null;
+function currentLight(place) {
+  const manual = place && store("lp:" + keyOf(place));
+  const lv = manual ? LP_LEVELS.find((l) => l.id === manual) : (GLOW != null ? glowLevel(GLOW) : null);
+  return lv ? { ...lv, manual: !!manual } : null;
+}
+
+let LIGHT_NOW = null;
 function starInput(r, d, place) {
   const { latitude: lat, longitude: lon } = place;
   return {
     sunAlt: sunAlt(d, lat, lon), moonAlt: moonAlt(d, lat, lon), moonIllum: SunCalc.getMoonIllumination(d).fraction,
     cloud: r.cloud, high: r.high, pop: r.pop, visibilityKm: r.vis, rh: r.rh, temp: r.temp, dewPoint: r.dew,
-    wind: r.wind, wind300: r.w300, lat, lon,
+    wind: r.wind, wind300: r.w300, lat, lon, lightPollution: LIGHT_NOW,
   };
 }
 // その時間（○時台の真ん中）の星空の判定
@@ -1127,7 +1190,8 @@ function starNight(date, place, map) {
   }
   return { best, milky, mainNg, warns, hours };
 }
-const isMilky = (s) => s.flags.milkyWay && !s.ng.length;
+// 天の川ベストタイム：足切りに当たらず、街なかでない時間
+const isMilky = (s) => s.flags.milkyWay && !s.ng.length && !(LIGHT_NOW && LIGHT_NOW.id === "city");
 const fmtRun = (r) => `${fmtTime(r.start)}–${fmtTime(r.end)}`;
 function renderStarPanel(a, place) {
   const p = el("div", "panel starpanel");
@@ -1144,7 +1208,10 @@ function renderStarPanel(a, place) {
   const mw = el("div", "star-mw" + (sn.milky.length ? " on" : ""));
   mw.append(el("b", null, "★ 天の川ベストタイム "));
   if (sn.milky.length) mw.append(document.createTextNode(sn.milky.map(fmtRun).join("、")));
-  else mw.append(document.createTextNode("なし" + (sn.mainNg ? `（主な理由：${NG_TEXT[sn.mainNg]}）` : "")));
+  else {
+    const why = LIGHT_NOW && LIGHT_NOW.id === "city" ? "街明かり" : sn.mainNg ? NG_TEXT[sn.mainNg] : "";
+    mw.append(document.createTextNode("なし" + (why ? `（主な理由：${why}）` : "")));
+  }
   p.append(mw);
   // 時間ごとの点
   const sc2 = el("div", "tl-scroll");
@@ -1166,8 +1233,21 @@ function renderStarPanel(a, place) {
     d.append(el("b", null, w.name), document.createTextNode(` ${w.runs.map(fmtRun).join("、")}：${w.text}`));
     p.append(d);
   }
+  // 空の暗さ（街明かり）
+  const lpRow = el("label", "lp-row");
+  const lv = currentLight(place);
+  lpRow.append(document.createTextNode("空の暗さ（街明かり）"));
+  const sel = el("select");
+  const auto = el("option", null, GLOW != null ? `自動：${glowLevel(GLOW).name}（衛星写真から推定）` : "自動（推定できませんでした）"); auto.value = "";
+  sel.append(auto);
+  for (const l of LP_LEVELS) { const o = el("option", null, l.name); o.value = l.id; sel.append(o); }
+  sel.value = lv && lv.manual ? lv.id : "";
+  sel.addEventListener("change", () => { store("lp:" + keyOf(place), sel.value || null); renderResults(selectedKey); });
+  lpRow.append(sel);
+  p.append(lpRow);
+  if (lv && (lv.id === "city" || lv.id === "town")) p.append(el("div", "note", "街明かりで空が明るく、天の川は見えにくい場所です。明るい星や星景（街と星）向き。"));
   const n = a.night;
-  p.append(el("div", "note", `月：${moonPhaseName(n.phase)}（明るさ${Math.round(n.fraction * 100)}%）・月の出 ${n.rise ? fmtTime(n.rise) : "—"}・月の入り ${n.set ? fmtTime(n.set) : "—"}。点数は雲・月明かり・空の暗さ・空気の澄み具合・風・結露から（街明かりは未対応）。× は撮影不向き。`));
+  p.append(el("div", "note", `月：${moonPhaseName(n.phase)}（明るさ${Math.round(n.fraction * 100)}%）・月の出 ${n.rise ? fmtTime(n.rise) : "—"}・月の入り ${n.set ? fmtTime(n.set) : "—"}。点数は雲・月明かり・空の暗さ・街明かり・空気の澄み具合・風・結露から。× は撮影不向き。`));
   return p;
 }
 
@@ -1808,11 +1888,14 @@ async function showPlace(place, opts = {}) {
   try {
     // 夜（翌朝まで）を見るため、1日先まで取る
     const tk = keyOf(place);
-    const [map, sky, raw] = await Promise.all([
+    GLOW = null;
+    const [map, sky, raw, glow] = await Promise.all([
       fetchAll(place.latitude, place.longitude, start, addDays(end, 1)),
       fetchSky(place, start, end).catch(() => null),
       (TERRAIN_CACHE[tk] ? Promise.resolve(TERRAIN_CACHE[tk]) : fetchTerrain(place)).catch(() => null),
+      fetchGlow(place).catch(() => null),
     ]);
+    GLOW = glow;
     if (my !== runId) return;
     if (raw) TERRAIN_CACHE[tk] = raw;
     EYE = +(store("eye:" + tk) || 1.5);
@@ -1832,6 +1915,7 @@ async function showPlace(place, opts = {}) {
 function renderResults(keepKey) {
   const { place, map, sky, raw, start, dates } = LOADED;
   SKY = sky;
+  LIGHT_NOW = currentLight(place);
   CURRENT_TERRAIN = raw ? terrainProfile(raw, EYE) : null;
   $("coord").textContent = `北緯 ${place.latitude.toFixed(3)} / 東経 ${place.longitude.toFixed(3)}` + (raw ? ` / 標高 約${Math.round(raw.ground)}m` : "");
   $("eyeRow").hidden = !raw;
