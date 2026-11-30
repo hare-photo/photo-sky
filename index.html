@@ -109,9 +109,17 @@ button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid 
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 700; padding: 10px 18px; }
 .days { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pickdays { display: grid; gap: 6px; }
-.pd-list { display: flex; flex-wrap: wrap; gap: 6px; }
-.pd-list button { font-size: .82rem; padding: 5px 10px; border-radius: 999px; }
-.pd-list button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 700; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; max-width: 420px; }
+.cal-w { text-align: center; font-size: .72rem; color: var(--muted); }
+.cal-d { position: relative; display: grid; justify-items: center; align-content: center; min-height: 40px; padding: 2px 0; border: 0; border-radius: 8px; background: var(--bg); font-variant-numeric: tabular-nums; }
+.cal-d small { font-size: .6rem; color: var(--muted); line-height: 1; }
+.cal-d:disabled { background: transparent; color: var(--line); cursor: default; }
+.cal-d.cal-sun span { color: var(--warn); }
+.cal-d.cal-sat span { color: var(--rain); }
+.cal-d.today { box-shadow: inset 0 0 0 2px var(--accent); }
+.cal-d.on { background: var(--accent-soft); }
+.cal-d.edge { background: var(--accent); }
+.cal-d.edge span, .cal-d.edge small { color: var(--surface); font-weight: 700; }
 .days button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 700; }
 .geo { width: 100%; font-weight: 700; display: flex; justify-content: center; gap: 8px; align-items: center; padding: 10px 14px; }
 .geo svg { width: 18px; height: 18px; flex: none; }
@@ -426,8 +434,8 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
       <button type="button" data-mode="pick" aria-pressed="false">日付を選ぶ</button>
     </div>
     <div class="pickdays" id="pickDays" hidden>
-      <span class="note">見たい日を押してください（いくつでも選べます。もう一度押すと外れます）</span>
-      <div class="pd-list" id="pdList"></div>
+      <span class="note" id="pdNote"></span>
+      <div class="cal" id="pdList" role="grid" aria-label="日付の範囲を選ぶカレンダー"></div>
     </div>
     <div class="chips fav" id="favs" hidden></div>
     <div class="chips" id="recent" hidden></div>
@@ -1579,33 +1587,54 @@ function areaPlace() {
 }
 
 // 表示する日の一覧（並んだ日付の文字列）
-const PICKED = new Set();
+// カレンダーで「始まりの日」→「終わりの日」の順に押して範囲を選ぶ（1日だけなら同じ日を2回）
+const RANGE = { from: null, to: null };
 function range() {
   const today = tokyoToday();
-  const span = (n) => Array.from({ length: n }, (_, i) => addDays(today, i));
+  const span = (n, from = today) => Array.from({ length: n }, (_, i) => addDays(from, i));
   if (mode === "week") return span(7);
   if (mode === "fortnight") return span(14);
-  if (mode === "pick" && PICKED.size) return [...PICKED].filter((d) => d >= today).sort();
+  if (mode === "pick" && RANGE.from && RANGE.to) {
+    const out = [];
+    for (let d = RANGE.from < today ? today : RANGE.from; d <= RANGE.to; d = addDays(d, 1)) out.push(d);
+    if (out.length) return out;
+  }
   return span(2);
 }
 function renderPickDays() {
   const box = $("pdList"); box.textContent = "";
-  const today = tokyoToday();
-  for (const d of [...PICKED]) if (d < today) PICKED.delete(d);
-  for (let i = 0; i < 14; i++) {
-    const d = addDays(today, i);
-    const b = el("button", null, i === 0 ? "今日" : i === 1 ? "明日" : shortDay(d)); b.type = "button";
-    b.setAttribute("aria-pressed", String(PICKED.has(d)));
+  const today = tokyoToday(), last = addDays(today, 13);
+  if (RANGE.to && RANGE.to < today) { RANGE.from = RANGE.to = null; }
+  $("pdNote").textContent = !RANGE.from ? "始まりの日を押してください（予報は2週間先まで）"
+    : !RANGE.to ? "次に、終わりの日を押してください（1日だけなら同じ日をもう一度）"
+    : `${shortDay(RANGE.from)}〜${shortDay(RANGE.to)} を表示中。選び直すときは始まりの日から押してください`;
+  for (const w of WEEK) box.append(el("span", "cal-w", w));
+  const dow = (d) => new Date(d + "T12:00:00Z").getUTCDay();
+  const startD = addDays(today, -dow(today)), endD = addDays(last, 6 - dow(last));
+  for (let d = startD; d <= endD; d = addDays(d, 1)) {
+    const inRange = d >= today && d <= last;
+    const b = el("button", "cal-d");
+    b.type = "button";
+    const day = +d.slice(8);
+    if (day === 1 || d === startD) b.append(el("small", null, +d.slice(5, 7) + "月"));
+    b.append(el("span", null, String(day)));
+    if (!inRange) { b.disabled = true; box.append(b); continue; }
+    if (d === today) b.classList.add("today");
+    const w = dow(d); if (w === 0) b.classList.add("cal-sun"); if (w === 6) b.classList.add("cal-sat");
+    const lo = RANGE.from, hi = RANGE.to || RANGE.from;
+    if (lo && d >= lo && d <= hi) b.classList.add("on");
+    if (d === lo || d === hi) b.classList.add("edge");
+    b.setAttribute("aria-label", dayLabel(d));
     b.addEventListener("click", () => {
-      if (PICKED.has(d)) PICKED.delete(d); else PICKED.add(d);
-      b.setAttribute("aria-pressed", String(PICKED.has(d)));
-      clearTimeout(pickTimer);
-      if (PICKED.size) pickTimer = setTimeout(rerun, 700);   // 続けて押せるよう、少し待ってから読み込む
+      if (!RANGE.from || RANGE.to) { RANGE.from = d; RANGE.to = null; }
+      else if (d < RANGE.from) RANGE.from = d;
+      else RANGE.to = d;
+      renderPickDays();
+      if (RANGE.to) rerun();
     });
     box.append(b);
   }
 }
-let pickTimer = null;
 function setStatus(text, isError) { const s = $("status"); s.textContent = text || ""; s.className = "status" + (isError ? " error" : ""); s.hidden = !text; }
 
 let lastPlace = null, runId = 0, LOADED = null;
@@ -1646,7 +1675,7 @@ async function showPlace(place, opts = {}) {
     LOADED = { place, map, sky, raw, start, end, dates };
     renderResults(null);
     setCompact(true);
-    $("listTitle").textContent = mode === "week" ? "1週間の予報" : mode === "fortnight" ? "2週間の予報" : mode === "pick" ? "選んだ日の予報" : "日ごとの予報";
+    $("listTitle").textContent = mode === "week" ? "1週間の予報" : mode === "fortnight" ? "2週間の予報" : mode === "pick" ? "選んだ期間の予報" : "日ごとの予報";
     setStatus("");
   } catch (e) {
     if (my !== runId) return;
@@ -1737,7 +1766,7 @@ function setMode(m) {
 document.querySelectorAll(".days button").forEach((b) => b.addEventListener("click", () => {
   setMode(b.dataset.mode);
   $("pickDays").hidden = b.dataset.mode !== "pick";
-  if (b.dataset.mode === "pick") { renderPickDays(); if (PICKED.size) rerun(); return; }
+  if (b.dataset.mode === "pick") { renderPickDays(); if (RANGE.from && RANGE.to) rerun(); return; }
   rerun();
 }));
 $("pref").addEventListener("change", () => fillCities($("pref").value));
