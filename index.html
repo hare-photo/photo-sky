@@ -173,6 +173,32 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .hero-sun b { font-family: var(--font-display); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .hero-sun small { font-size: .76rem; color: var(--accent); }
 .mbar-wrap { display: grid; gap: 4px; }
+/* 星空 */
+.starpanel { display: grid; gap: 8px; }
+.star-head { display: flex; gap: 12px; align-items: center; }
+.star-score { display: inline-flex; align-items: baseline; gap: 1px; padding: 4px 12px; border-radius: 12px; color: #fff; }
+.star-score b { font-family: var(--font-display); font-size: 1.6rem; line-height: 1.1; }
+.star-score small { font-size: .75rem; }
+.star-ht { display: grid; font-size: .86rem; }
+.star-ht span { color: var(--muted); font-size: .8rem; }
+.star-score.ok, .star-h.ok { background: #2d4f8f; }
+.star-score.mid, .star-h.mid { background: #5d77a8; }
+.star-score.low, .star-h.low { background: #8d9bb3; }
+.star-score.bad, .star-h.bad { background: var(--cell-empty); color: var(--muted); }
+.star-mw { font-size: .86rem; padding: 6px 10px; border-radius: 10px; background: var(--bg); }
+.star-mw.on { background: var(--sky-night); color: #f3e6a3; }
+.star-hours { display: flex; gap: 3px; }
+.star-h { position: relative; display: grid; justify-items: center; min-width: 40px; padding: 3px 2px; border: 0; border-radius: 8px; color: #fff; font-variant-numeric: tabular-nums; }
+.star-h small { font-size: .66rem; opacity: .9; }
+.star-h b { font-size: .92rem; }
+.star-h i { position: absolute; top: -4px; right: 2px; font-style: normal; font-size: .7rem; color: #f3c94a; }
+.star-warn { font-size: .8rem; color: var(--warn); }
+.star-warn b { margin-right: 2px; }
+.star-line small { font-weight: 500; }
+.pl-sum.star-line.ok { color: #2d4f8f; }
+.pl-sum.star-line.mid { color: #5d77a8; }
+.pl-sum.star-line.low, .pl-sum.star-line.bad { color: var(--muted); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pl-sum.star-line.ok, :root:not([data-theme="light"]) .pl-sum.star-line.mid { color: #a9c6ea; } }
 .mbar { position: relative; display: flex; height: 20px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
 .mbar > span { flex-basis: 0; min-width: 0; }
 .mbar i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; }
@@ -317,7 +343,7 @@ footer details.about span { display: block; margin-top: 4px; }
 form.search.compact .georow, form.search.compact .free, form.search.compact .pick, form.search.compact .sep { display: none; }
 .changeplace { width: 100%; font-weight: 700; padding: 8px 14px; }
 /* 切り替えの見出し */
-.tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: -6px; }
+.tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: -6px; }
 .tabs button { border: 0; border-radius: 8px 8px 0 0; background: transparent; padding: 6px 4px; font-size: .82rem; line-height: 1.25; color: var(--muted); text-align: center; word-break: keep-all; overflow-wrap: normal; }
 .tabs button[aria-selected="true"] { color: var(--ink); font-weight: 700; box-shadow: inset 0 -3px 0 var(--accent); }
 .terrain .tt { font-size: .74rem; color: var(--accent); }
@@ -522,6 +548,7 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
     <span>降水確率：気象庁の窓口では配信されていないため、欧州中期予報センター（ECMWF）の予報から。</span>
     <span>マジックアワー：ゴールデンアワー＝太陽が地平線の上6度〜下4度、ブルーアワー＝下4度〜下6度。雲の流れ：雲がある高さ（約1.5km、中くらいの雲が多いときは約3km）の風の速さ（気象庁）。時速18km未満＝ゆっくり、54km以上＝速い。地図の雲の色：高い雲だけ＝薄い雲、低い雲か中くらいの雲が30%以上＝やや厚い、60%以上＝厚い。太陽と月の計算は SunCalc。山の影は「地形の目安」で計算し、建物の影は考えていません。</span>
     <span>光の角度：太陽の高さ・光が来る方角・影の長さ（背丈の何倍か）は、太陽の位置から計算した事実の数字です。「斜光」「夕焼け」の言葉は、太陽の高さが6°以下の時間（ゴールデンアワー）だけに使います。正午の太陽の高さは、その場所の夏至・冬至の正午と並べて表示します。</span>
+    <span>星空：太陽高度が−18度より高い・全雲量30%超・降水確率10%超・月（地平線より上で照度30%超）のどれかに当たる時間は「撮影不向き」（20点以下）。それ以外は、月明かり・雲（上層雲を含む）各25、大気の透明度（視程・湿度）15、空の暗さ・風（上空300hPaの風を含む）・結露（気温と露点の差）各10、光害5の配分で100点満点（取れない項目は除いて配分し直す。光害はまだ未対応）。天の川ベストタイム＝太陽−18度以下・月が沈んでいるか照度10%以下・全雲量15%以下が続く時間。</span>
     <span>日照：その1時間（60分）のうち日が差す時間の予報（気象庁）。地形の目安：国土地理院の標高データ（近くは約10mごと、立っている地点は分かる所では約5mごと）から、全方位32km先までの山の稜線を調べ、太陽が稜線を越える時刻を計算。「見る高さ」を選ぶと、その高さから見た稜線で計算し直します（建物や木は含まず、平地との差が5分以上のときだけ表示）。</span>
     <span>地図：Google マップ（読み込めないときは<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>の地図）。太陽は見える？：その時間の太陽を見上げた線が、低い雲（約1km）・中くらいの雲（約4km）・高い雲（約8km）の高さを通る空の場所を計算し（地球の丸みも入れる）、そこの雲の予報（気象庁、8・25・60km先と真上）で判定。低い雲か中くらいの雲が60%以上で「隠れやすい」、低い雲20%以下かつ中くらいの雲30%未満で「見えやすい」。60kmより遠くを通るときは60km先の予報で代用。周りの雲：選んだ場所を中心に15kmごと・縦横5地点の、気象庁の予報。</span>
     <span>スポット検索：<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>（Nominatim）。市区町村の一覧：Geolonia 住所データ。</span>
@@ -531,6 +558,7 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
 </div>
 
 <script src="suncalc.js"></script>
+<script src="star.js"></script>
 <script>
 "use strict";
 // ================================================================
@@ -781,13 +809,13 @@ async function findPlaces(text) {
   return [];
 }
 
-const HOURLY = "weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,sunshine_duration,wind_speed_850hPa,wind_direction_850hPa,wind_speed_700hPa,wind_direction_700hPa";
+const HOURLY = "weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,sunshine_duration,wind_speed_850hPa,wind_direction_850hPa,wind_speed_700hPa,wind_direction_700hPa,dew_point_2m,relative_humidity_2m,wind_speed_300hPa";
 // 気象庁（約10日先まで）＋欧州（降水確率と、11日目から先の補い）
 async function fetchAll(lat, lon, start, end) {
   const today = tokyoToday();
   const jmaEnd = end < addDays(today, 10) ? end : addDays(today, 10);
   const ecEnd = end < addDays(today, 15) ? end : addDays(today, 15);
-  const [jma, ec] = await Promise.all([
+  const [jma, ec, visRes] = await Promise.all([
     start <= jmaEnd ? getJSON("https://api.open-meteo.com/v1/jma", {
       latitude: lat, longitude: lon, models: "jma_seamless", timezone: JST,
       start_date: start, end_date: jmaEnd, wind_speed_unit: "ms", hourly: HOURLY,
@@ -796,7 +824,13 @@ async function fetchAll(lat, lon, start, end) {
       latitude: lat, longitude: lon, models: "ecmwf_ifs025", timezone: JST,
       start_date: start, end_date: ecEnd, wind_speed_unit: "ms", hourly: HOURLY + ",precipitation_probability",
     }).catch(() => null),
+    // 視程（どこまで見通せるか）：気象庁・欧州の窓口にはないので、Open-Meteo の標準の予報から（星空の透明度に使う）
+    getJSON("https://api.open-meteo.com/v1/forecast", {
+      latitude: lat, longitude: lon, timezone: JST, start_date: start, end_date: ecEnd, hourly: "visibility",
+    }).catch(() => null),
   ]);
+  const VIS = {};
+  if (visRes && visRes.hourly) visRes.hourly.time.forEach((t, k) => { const v = visRes.hourly.visibility[k]; if (v != null) VIS[t.slice(0, 13)] = Math.round(v / 100) / 10; });
   if (!jma && !ec) throw new Error("予報を取得できませんでした");
   const read = (fc, src) => {
     const out = {}; if (!fc) return out;
@@ -810,6 +844,8 @@ async function fetchAll(lat, lon, start, end) {
         high: h.cloud_cover_high[k], temp: h.temperature_2m[k], feel: h.apparent_temperature[k],
         wind: h.wind_speed_10m[k], wdir: h.wind_direction_10m ? h.wind_direction_10m[k] : null,
         w850: h.wind_speed_850hPa ? h.wind_speed_850hPa[k] : null, d850: h.wind_direction_850hPa ? h.wind_direction_850hPa[k] : null,
+        dew: h.dew_point_2m ? h.dew_point_2m[k] : null, rh: h.relative_humidity_2m ? h.relative_humidity_2m[k] : null,
+        w300: h.wind_speed_300hPa ? h.wind_speed_300hPa[k] : null, vis: VIS[t.slice(0, 13)] ?? null,
         w700: h.wind_speed_700hPa ? h.wind_speed_700hPa[k] : null, d700: h.wind_direction_700hPa ? h.wind_direction_700hPa[k] : null, rain: RAIN_CODES.includes(code) || SNOW_CODES.includes(code),
         sun: h.sunshine_duration && h.sunshine_duration[k] != null ? Math.round(h.sunshine_duration[k] / 60) : null,
         pop, src,
@@ -1039,6 +1075,102 @@ const signed = (n) => (n > 0 ? "+" : "−") + Math.abs(n) + "分";
 // ================================================================
 // 1日分の判定
 // ================================================================
+// ================================================================
+// 星空撮影（判定の中身は star.js。ここでは予報と太陽・月の位置を集めて渡し、結果を並べる）
+// ================================================================
+function starInput(r, d, place) {
+  const { latitude: lat, longitude: lon } = place;
+  return {
+    sunAlt: sunAlt(d, lat, lon), moonAlt: moonAlt(d, lat, lon), moonIllum: SunCalc.getMoonIllumination(d).fraction,
+    cloud: r.cloud, high: r.high, pop: r.pop, visibilityKm: r.vis, rh: r.rh, temp: r.temp, dewPoint: r.dew,
+    wind: r.wind, wind300: r.w300, lat, lon,
+  };
+}
+// その時間（○時台の真ん中）の星空の判定
+function starAt(key, place, map) {
+  const r = map[key]; if (!r) return null;
+  const d = keyToDate(key);
+  return { key, ...StarScore.score(starInput(r, d, place)) };
+}
+const STAR_WORD = (s) => (s >= 80 ? ["好条件", "ok"] : s >= 60 ? ["まずまず", "mid"] : s > StarScore.NG_CAP ? ["いまひとつ", "low"] : ["不向き", "bad"]);
+const NG_TEXT = { sky: "空がまだ明るい", weather: "雲や雨", moon: "月明かり" };
+const STAR_WARN = [
+  ["thinCloud", "薄雲", "肉眼では晴れていても星が滲む可能性あり"],
+  ["dew", "結露", "レンズ結露リスク高・レンズヒーター推奨"],
+  ["wind", "強風", "三脚・望遠撮影のブレ注意"],
+];
+// 1晩ぶん（その日の16時〜翌朝8時）を10分ごとに判定
+function starNight(date, place, map) {
+  const step = 10 * 60000, from = jstDate(date, 16).getTime(), to = jstDate(addDays(date, 1), 8).getTime();
+  const samples = [];
+  for (let t = from; t < to; t += step) {
+    const d = new Date(t), r = map[jstHourKey(d)];
+    if (r) samples.push({ t: d, ...StarScore.score(starInput(r, d, place)) });
+  }
+  const night = samples.filter((s) => sunAlt(s.t, place.latitude, place.longitude) <= -12);
+  if (!night.length) return null;
+  const best = night.reduce((a, b) => (b.score > a.score ? b : a));
+  // 天の川ベストタイムは、足切り（撮影不向き）に当たらない時間に限る
+  const milky = StarScore.runs(samples, isMilky, step);
+  // 天の川ベストタイムがないときの、いちばん多い理由
+  const dark = samples.filter((s) => s.ng.length && !s.ng.every((g) => g === "sky"));
+  const count = {};
+  dark.forEach((s) => s.ng.filter((g) => g !== "sky").forEach((g) => { count[g] = (count[g] || 0) + 1; }));
+  const mainNg = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+  const warns = STAR_WARN.map(([k, name, text]) => ({ name, text, runs: StarScore.runs(night, (s) => s.flags[k], step) })).filter((w) => w.runs.length);
+  // 時間ごとの点（暗くなってから明るくなるまでの各時間）
+  const hours = [];
+  for (let t = from; t < to; t += 3600000) {
+    const k = jstHourKey(new Date(t));
+    if (sunAlt(keyToDate(k), place.latitude, place.longitude) > -6) continue;
+    const a = starAt(k, place, map); if (a) hours.push(a);
+  }
+  return { best, milky, mainNg, warns, hours };
+}
+const isMilky = (s) => s.flags.milkyWay && !s.ng.length;
+const fmtRun = (r) => `${fmtTime(r.start)}–${fmtTime(r.end)}`;
+function renderStarPanel(a, place) {
+  const p = el("div", "panel starpanel");
+  const sn = a.star;
+  if (!sn) { p.append(el("div", "note", "この夜の予報はまだありません。")); return p; }
+  const [word, cls] = STAR_WORD(sn.best.score);
+  const head = el("div", "star-head");
+  const sc = el("span", "star-score " + cls); sc.append(el("b", null, String(sn.best.score)), el("small", null, "点"));
+  const ht = el("div", "star-ht");
+  ht.append(el("b", null, `今夜の最高：${word}`), el("span", null, `${fmtTime(sn.best.t)}ごろ`));
+  head.append(sc, ht);
+  p.append(head);
+  // 天の川ベストタイム
+  const mw = el("div", "star-mw" + (sn.milky.length ? " on" : ""));
+  mw.append(el("b", null, "★ 天の川ベストタイム "));
+  if (sn.milky.length) mw.append(document.createTextNode(sn.milky.map(fmtRun).join("、")));
+  else mw.append(document.createTextNode("なし" + (sn.mainNg ? `（主な理由：${NG_TEXT[sn.mainNg]}）` : "")));
+  p.append(mw);
+  // 時間ごとの点
+  const sc2 = el("div", "tl-scroll");
+  const row = el("div", "star-hours");
+  for (const h of sn.hours) {
+    const [, c] = STAR_WORD(h.score);
+    const b = el("button", "star-h " + c); b.type = "button";
+    b.append(el("small", null, +h.key.slice(11, 13) + "時"), el("b", null, h.ng.length ? "×" : String(h.score)));
+    if (isMilky(h)) b.append(el("i", null, "★"));
+    b.title = h.ng.length ? `撮影不向き：${h.ng.map((g) => NG_TEXT[g]).join("・")}（${h.score}点）` : `${h.score}点`;
+    b.addEventListener("click", () => { selectHour(h.key, true); $("hero").scrollIntoView({ block: "start", behavior: "smooth" }); });
+    row.append(b);
+  }
+  sc2.append(row);
+  p.append(sc2);
+  // 注意
+  for (const w of sn.warns) {
+    const d = el("div", "star-warn");
+    d.append(el("b", null, w.name), document.createTextNode(` ${w.runs.map(fmtRun).join("、")}：${w.text}`));
+    p.append(d);
+  }
+  const n = a.night;
+  p.append(el("div", "note", `月：${moonPhaseName(n.phase)}（明るさ${Math.round(n.fraction * 100)}%）・月の出 ${n.rise ? fmtTime(n.rise) : "—"}・月の入り ${n.set ? fmtTime(n.set) : "—"}。点数は雲・月明かり・空の暗さ・空気の澄み具合・風・結露から（街明かりは未対応）。× は撮影不向き。`));
+  return p;
+}
+
 function analyzeDay(map, date, place, extra = {}) {
   const { latitude: lat, longitude: lon } = place;
   const st = sunTimes(date, lat, lon);
@@ -1094,7 +1226,8 @@ function analyzeDay(map, date, place, extra = {}) {
     rep, isRef: all.length > 0 && all.every((r) => r.src === "ec"),
   };
   const terrain = terrainSun(date, place, extra.terrain);
-  return { date, st, srH, ssH, byHour, kind, summary, slots, magic, night, darkRows, row, terrain, terrainFailed: !extra.terrain };
+  const star = starNight(date, place, map);
+  return { date, st, srH, ssH, byHour, kind, summary, slots, magic, night, darkRows, row, terrain, star, terrainFailed: !extra.terrain };
 }
 
 // ================================================================
@@ -1230,9 +1363,19 @@ function renderHero(key) {
   // 太陽は見える？ と 雲の流れ
   const flow = cloudFlow(r);
   const out = sunOutlook(sunFront(key, place), flow);
-  if (out || flow) {
+  const star = sunAlt(t, place.latitude, place.longitude) <= -12 ? starAt(key, place, map) : null;
+  if (out || flow || star) {
     const sb = el("div", "sunbox");
     if (out) sb.append(el("span", "pl-sum " + out.cls, out.text));
+    if (star) {
+      const [w, c] = STAR_WORD(star.score);
+      const line = el("span", "pl-sum star-line " + c);
+      line.append(document.createTextNode(`星空 ${star.score}点（${w}）`));
+      if (star.ng.length) line.append(el("small", null, `　${star.ng.map((g) => NG_TEXT[g]).join("・")}`));
+      if (isMilky(star)) line.append(el("small", null, "　★天の川ベストタイム"));
+      sb.append(line);
+      for (const [k, name, text] of STAR_WARN) if (star.flags[k]) sb.append(el("span", "star-warn", `${name}：${text}`));
+    }
     if (flow) {
       const fl = el("span", "flow");
       fl.append(document.createTextNode("雲の流れ："), el("b", null, flow.word), document.createTextNode(`（時速約${flow.kmh}km・${compass(flow.dir)}から）`));
@@ -1269,7 +1412,8 @@ function renderHours(firstKey) {
     const b = el("button", "hitem"); b.type = "button"; b.dataset.key = k;
     b.setAttribute("aria-pressed", "false");
     const h = +k.slice(11, 13);
-    b.append(el("span", "d", h === 0 ? shortDay(k.slice(0, 10)) : (phase === "ゴールデンアワー" ? "金" : phase === "ブルーアワー" ? "青" : "")));
+    const sa = alt < -12 ? starAt(k, place, map) : null, mw = sa && isMilky(sa);
+    b.append(el("span", "d", h === 0 ? shortDay(k.slice(0, 10)) : (phase === "ゴールデンアワー" ? "金" : phase === "ブルーアワー" ? "青" : mw ? "★" : "")));
     b.append(el("span", "t", h + "時"));
     b.append(glyph(glyphKind(r, alt < -4), weatherName(r.code, r.cloud)));
     b.append(el("span", "temp", Math.round(r.temp) + "°"));
@@ -1381,7 +1525,7 @@ function renderTimeline(a, map, place) {
 
 // 日ごとの詳しい欄：上に判定（いつも表示）、下は見出しを押して切り替える
 // 「\u200b」は、折り返してよい場所の目印（画面には出ない）
-const DAY_TABS = [["slots", "時間帯"], ["timeline", "タイム\u200bライン"]];
+const DAY_TABS = [["slots", "時間帯"], ["stars", "星空"], ["timeline", "タイム\u200bライン"]];
 // 太陽の方向の空の雲（低い・中くらい・高い）を3つのます目で
 function renderDayBody(a, map, place) {
   const body = el("div", "day-body");
@@ -1461,6 +1605,7 @@ function renderDayBody(a, map, place) {
   const tlp = el("div", "panel");
   tlp.append(renderTimeline(a, map, place));
   panels.timeline = tlp;
+  panels.stars = renderStarPanel(a, place);
 
   for (const [id] of DAY_TABS) body.append(panels[id]);
   const saved = store("dayTab");
