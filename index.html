@@ -382,7 +382,11 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
 .seg button { border: 0; border-radius: 0; font-size: .8rem; padding: 4px 12px; background: transparent; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button[aria-pressed="true"], #gridBtn[aria-pressed="true"] { background: var(--accent-soft); font-weight: 700; }
-#gridBtn { font-size: .8rem; padding: 4px 12px; border-radius: 999px; }
+#gridBtn, #meBtn { font-size: .8rem; padding: 4px 12px; border-radius: 999px; }
+#meBtn[aria-pressed="true"] { background: #e3edfd; border-color: #1a73e8; color: #1a5fc4; font-weight: 700; }
+.me, .leaflet-div-icon.me { background: none; border: 0; }
+.me span { display: block; transform: translate(-50%, -50%); width: 100px; height: 100px; pointer-events: none; }
+.me svg { display: block; transition: transform .15s linear; }
 #gridBtn[aria-pressed="true"] { border-color: var(--accent); }
 .map { height: 340px; border-radius: 10px; isolation: isolate; background: var(--cell-empty); }
 @media (max-width: 640px) { .map { height: 300px; } }
@@ -509,9 +513,11 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
       <p class="note" id="mapNote" hidden>Google マップを読み込めなかったため、国土地理院の地図で表示しています。</p>
       <div class="mapbar">
         <button type="button" id="gridBtn" aria-pressed="true">周りの雲の色を表示</button>
+        <button type="button" id="meBtn" aria-pressed="false">自分の位置と向き</button>
+        <span class="note" id="meDir"></span>
       </div>
       <div class="maplegend" id="mapLegend"></div>
-      <p class="note">地図を押すと、その地点の予報と地形の目安に切り替えられます。線や点は、上の大きなカードで選んだ日と時間に合わせて変わります。</p>
+      <p class="note">地図を押すと、その地点の予報と地形の目安に切り替えられます。「自分の位置と向き」を押すと、いる場所が青い点、スマホを向けている方向が青い扇で出ます（太陽の線と並べて構図を考えられます）。線や点は、上の大きなカードで選んだ日と時間に合わせて変わります。</p>
     </div>
   </details>
 
@@ -2017,7 +2023,13 @@ if (!store("guideSeen")) { $("guide").open = true; store("guideSeen", 1); }
 let installEvt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; $("install").hidden = false; });
 $("install").addEventListener("click", async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("install").hidden = true; });
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  // 新しい版が届いて入れ替わったら、1回だけ読み込み直して新しい画面にする
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => reg.update()).catch(() => {});
+}
 
 // ================================================================
 // 地図（Google マップ。読み込めないときは国土地理院の地図に切り替える）
@@ -2050,7 +2062,7 @@ function googleKit(div) {
     draw() { const p = this.getProjection().fromLatLngToDivPixel(this.pos); if (p) { this.node.style.left = p.x + "px"; this.node.style.top = p.y + "px"; } }
     onRemove() { this.node.remove(); }
   }
-  const groups = { lines: [], grid: [], pick: [] };
+  const groups = { lines: [], grid: [], pick: [], me: [] };
   const keep = (gr, o) => { groups[gr].push(o); return o; };
   return {
     kind: "google",
@@ -2102,7 +2114,7 @@ async function gsiKit(div) {
     terrain: L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/relief/{z}/{x}/{y}.png", { maxZoom: 15, attribution: attr }),
   };
   bases.std.addTo(map);
-  const groups = { lines: L.layerGroup().addTo(map), grid: L.layerGroup().addTo(map), pick: L.layerGroup().addTo(map) };
+  const groups = { lines: L.layerGroup().addTo(map), grid: L.layerGroup().addTo(map), pick: L.layerGroup().addTo(map), me: L.layerGroup().addTo(map) };
   map.setView([36.3, 137.8], 5);
   return {
     kind: "gsi",
@@ -2325,6 +2337,72 @@ document.querySelectorAll("[data-base]").forEach((b) => b.addEventListener("clic
   store("mapBase", b.dataset.base); syncBaseButtons();
   if (MK) MK.setBase(b.dataset.base);
 }));
+// ---- 自分の位置と向き（Google マップの青い点と扇のような表示）----
+//   位置：端末の位置情報（動くと追いかける）／向き：端末の方位センサー（コンパス）
+//   iPhone は最初に「動きと向き」の利用を許可する画面が出る
+let meOn = false, meWatch = null, mePos = null, meHeading = null, meSvg = null, meCentered = false;
+function meDraw() {
+  if (!MK || !mePos) return;
+  MK.clear("me");
+  const node = el("div", "me");
+  const span = el("span");
+  // このページで決めた図形だけ（青い扇と点）
+  span.innerHTML = '<svg viewBox="-50 -50 100 100" width="100" height="100" aria-hidden="true"><path class="cone" d="M0 0 L-21 -45 A50 50 0 0 1 21 -45 Z" fill="#1a73e8" fill-opacity=".35" stroke="#1a73e8" stroke-opacity=".5" stroke-width="1"/><circle r="8" fill="#1a73e8" stroke="#fff" stroke-width="3"/></svg>';
+  node.append(span);
+  meSvg = span.firstChild;
+  meRotate();
+  MK.label("me", mePos[0], mePos[1], node);
+}
+function meRotate() {
+  if (!meSvg) return;
+  const cone = meSvg.querySelector(".cone");
+  cone.style.display = meHeading == null ? "none" : "";
+  meSvg.style.transform = `rotate(${meHeading || 0}deg)`;
+}
+function onOrient(e) {
+  let h = null;
+  if (e.webkitCompassHeading != null) h = e.webkitCompassHeading;                 // iPhone：北からの角度
+  else if (e.absolute && e.alpha != null) h = 360 - e.alpha;                      // Android：北基準の回転
+  if (h == null) return;
+  const scr = (screen.orientation && screen.orientation.angle) || window.orientation || 0;   // 画面を横にしたとき
+  meHeading = (h + scr + 360) % 360;
+  meRotate();
+  const t = $("meDir"); if (t) t.textContent = `向いている方向：${compass(meHeading)}（${Math.round(meHeading)}°）`;
+}
+async function meStart() {
+  if (!navigator.geolocation) { setStatus("この端末では位置情報を使えません。", true); return false; }
+  // iPhone：向きのセンサーは、押した操作の中で許可を求める必要がある
+  if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") {
+    try { await DeviceOrientationEvent.requestPermission(); } catch (e) {}
+  }
+  if ("ondeviceorientationabsolute" in window) window.addEventListener("deviceorientationabsolute", onOrient);
+  else window.addEventListener("deviceorientation", onOrient);
+  await ensureMap();
+  meCentered = false;
+  meWatch = navigator.geolocation.watchPosition((pos) => {
+    mePos = [pos.coords.latitude, pos.coords.longitude];
+    if (!meCentered && MK) { meCentered = true; MK.setView(mePos[0], mePos[1], Math.max(MK.getZoom(), 15)); }
+    meDraw();
+  }, (err) => {
+    setStatus(err.code === 1 ? "位置情報の利用が許可されていません。ブラウザの設定で許可してください。" : "現在地を取得できませんでした。", true);
+    meStop(); $("meBtn").setAttribute("aria-pressed", "false");
+  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  return true;
+}
+function meStop() {
+  if (meWatch != null) navigator.geolocation.clearWatch(meWatch);
+  meWatch = null; mePos = null; meHeading = null; meSvg = null;
+  window.removeEventListener("deviceorientationabsolute", onOrient);
+  window.removeEventListener("deviceorientation", onOrient);
+  if (MK) MK.clear("me");
+  const t = $("meDir"); if (t) t.textContent = "";
+}
+$("meBtn").addEventListener("click", async () => {
+  meOn = !meOn;
+  $("meBtn").setAttribute("aria-pressed", String(meOn));
+  if (meOn) { if (!(await meStart())) { meOn = false; $("meBtn").setAttribute("aria-pressed", "false"); } }
+  else meStop();
+});
 // 縮尺のスライダー：動かすと地図の縮尺が変わり、指で拡大・縮小するとスライダーも動く
 function syncZoomRange() { if (MK) $("zoomRange").value = String(Math.round(MK.getZoom())); }
 $("zoomRange").addEventListener("input", () => { if (MK) MK.setZoom(+$("zoomRange").value); });
