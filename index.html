@@ -16,7 +16,6 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap">
 <style>
 /* 配置：場所と期間 →「選んだ時間」の大きなカード → 時間ごとの横並び → 日ごとの一覧（押すと詳しく） */
@@ -324,10 +323,15 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
 .maplegend i.dash { border-top-style: dashed; }
 .maplegend i.box { height: 12px; border: 1px solid var(--muted); border-radius: 2px; background: rgba(43, 52, 64, .45); }
 .pathdot span, .gridlabel span, .ridge span { display: inline-block; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pathdot span { min-width: 34px; padding: 1px 5px; border-radius: 999px; text-align: center; font-size: 11px; color: #fff; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); transform: translate(-50%, -50%); }
-.pathdot.ok span { background: #1f7a55; }
-.pathdot.mid span { background: #b8621b; }
-.pathdot.bad span { background: #3a4756; }
+.pathdot span { display: grid !important; line-height: 1.15; min-width: 44px; padding: 2px 6px; border-radius: 10px; text-align: center; font-size: 11px; color: #fff; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); transform: translate(-50%, -50%); }
+.pathdot span small { font-size: 9px; font-weight: 500; opacity: .9; }
+.pathdot.ok span, i.pk.ok { background: #1f7a55; }
+.pathdot.mid span, i.pk.mid { background: #b8621b; }
+.pathdot.bad span, i.pk.bad { background: #3a4756; }
+.pathexp { display: grid; gap: 4px; margin-top: 4px; padding: 8px 10px; border-radius: 10px; background: var(--bg); font-size: .78rem; }
+.pathkey { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.pathkey > span { display: inline-flex; align-items: center; gap: 5px; }
+.maplegend i.pk { width: 12px; height: 12px; border: 0; border-radius: 50%; }
 .pathdot.na span { background: #8a96a3; }
 .gridlabel span { font-size: 11px; color: #18222e; text-shadow: 0 0 3px #fff, 0 0 3px #fff; transform: translate(-50%, -50%); }
 .map.far .gridlabel { display: none; }
@@ -411,16 +415,17 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
     <summary>地図<small>太陽と月の方角・光の通り道・周りの雲</small></summary>
     <div class="mapbody">
       <div class="mapbar">
-        <span class="seg" role="group" aria-label="地図の種類"><button type="button" data-base="std" aria-pressed="true">地図</button><button type="button" data-base="photo" aria-pressed="false">写真</button></span>
+        <span class="seg" role="group" aria-label="地図の種類"><button type="button" data-base="std" aria-pressed="true">地図</button><button type="button" data-base="photo" aria-pressed="false">写真</button><button type="button" data-base="terrain" aria-pressed="false">地形</button></span>
         <span class="seg" role="group" aria-label="見る範囲"><button type="button" data-view="near">近く</button><button type="button" data-view="area">周り</button><button type="button" data-view="path">光の通り道</button></span>
       </div>
       <div id="map" class="map" aria-label="地図。押すとその地点を選べます"></div>
+      <p class="note" id="mapNote" hidden>Google マップを読み込めなかったため、国土地理院の地図で表示しています。</p>
       <div class="mapbar">
         <button type="button" id="gridBtn" aria-pressed="false">周りの雲を表示</button>
         <span class="seg" id="gridKind" role="group" aria-label="周りの雲の種類" hidden><button type="button" data-kind="c" aria-pressed="true">全体</button><button type="button" data-kind="l" aria-pressed="false">下層</button></span>
       </div>
       <div class="maplegend" id="mapLegend"></div>
-      <p class="note">地図を押すと、その地点の予報と地形の目安に切り替えられます。線や点は、上の大きなカードで選んだ日と時間に合わせて変わります。</p>
+      <p class="note">地図を押すと、その地点の予報と地形の目安に切り替えられます。数字の丸を押すと説明が出ます。線や点は、上の大きなカードで選んだ日と時間に合わせて変わります。</p>
     </div>
   </details>
 
@@ -462,14 +467,13 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
     <span>マジックアワー：ゴールデンアワー＝太陽が地平線の上6度〜下4度、ブルーアワー＝下4度〜下6度。星空の暗い時間＝太陽が地平線の下18度より低い時間。太陽と月の計算は SunCalc。山の影は「地形の目安」で計算し、建物の影は考えていません。</span>
     <span>光の角度：太陽の高さ・光が来る方角・影の長さ（背丈の何倍か）は、太陽の位置から計算した事実の数字です。「斜光」「夕焼け」の言葉は、太陽の高さが6°以下の時間（ゴールデンアワー）だけに使います。正午の太陽の高さは、その場所の夏至・冬至の正午と並べて表示します。</span>
     <span>日照：その1時間（60分）のうち日が差す時間の予報（気象庁）。光の通り道：日の出・日の入りの方角へ20・50・100km先の下層の雲。地形の目安：国土地理院の標高データ（近くは約10mごと、立っている地点は分かる所では約5mごと）から、全方位32km先までの山の稜線を調べ、太陽が稜線を越える時刻を計算。「見る高さ」を選ぶと、その高さから見た稜線で計算し直します（建物や木は含まず、平地との差が5分以上のときだけ表示）。</span>
-    <span>地図：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>の地図・写真（Leaflet で表示）。周りの雲：選んだ場所を中心に15kmごと・縦横5地点の、気象庁の予報。</span>
+    <span>地図：Google マップ（読み込めないときは<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>の地図）。光の通り道：日の出・日の入りの方向へ20・50・100km先の上空にある低い雲の量。周りの雲：選んだ場所を中心に15kmごと・縦横5地点の、気象庁の予報。</span>
     <span>スポット検索：<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>（Nominatim）。市区町村の一覧：Geolonia 住所データ。</span>
     <span>お気に入りと最近見た場所は、この端末のこのブラウザの中だけに保存されます。</span>
     </details>
   </footer>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="suncalc.js"></script>
 <script>
 "use strict";
@@ -1300,7 +1304,7 @@ function renderDayBody(a, map, place) {
       const vals = isMorning ? a.path.rise : a.path.set, b = isMorning ? a.path.bR : a.path.bS;
       if (vals.some(Boolean)) {
         const pbox = el("div", "pathline");
-        pbox.append(el("span", "pl-title", `光の通り道：${compass(b)}の方角の下層の雲`));
+        pbox.append(el("span", "pl-title", `光の通り道：${isMorning ? "朝日" : "夕日"}が来る${compass(b)}の方向の上空にある、低い雲の量（少ないほど光が届きやすい）`));
         const cells = el("div", "pl-cells");
         PATH_KM.forEach((km, i) => {
           const v = vals[i];
@@ -1653,54 +1657,161 @@ $("install").addEventListener("click", async () => { if (!installEvt) return; in
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 
 // ================================================================
-// 地図（国土地理院の地図・写真を Leaflet で表示）
+// 地図（Google マップ。読み込めないときは国土地理院の地図に切り替える）
 //   1. 日の出・日の入り・月の出・月の入りと、選んだ時間の太陽・月の方角の線
-//   2. 光の通り道（20・50・100km先の下層の雲）を線の上の点で
+//   2. 光の通り道（20・50・100km先の低い雲）を線の上の点で
 //   3. 地図を押して撮影地を選ぶ
 //   4. 周りの雲（15kmごと・縦横5地点）
+//   Google と国土地理院のどちらでも同じ書き方で線や点を置けるよう、
+//   「地図の道具箱」（MK）をはさんでいる
 // ================================================================
-let MAP = null, MAP_LAYERS = null, MAP_BASE = {}, mapPlaceKey = null;
+const GMAPS_KEY = "AIzaSyAOwCozJpHlgMcACg0dLP476qEll5rTOvg";  // 看板猫ページと同じ鍵（hare-photo.github.io だけで使える制限つき）
+let MK = null, mapLoading = null, mapPlaceKey = null;
 let gridOn = false, gridKind = "c", GRID = null, gridLoading = false;
 const GRID_N = 5, GRID_KM = 15;
 const MAP_COLORS = { rise: "#e07b1f", set: "#c2412b", now: "#f2b100", moon: "#4f79c4", place: "#b8621b" };
-function ensureMap() {
-  if (MAP) return MAP;
-  if (!window.L) return null;
-  MAP = L.map("map", { zoomControl: false });
-  L.control.zoom({ zoomInTitle: "拡大", zoomOutTitle: "縮小" }).addTo(MAP);
-  L.control.scale({ imperial: false }).addTo(MAP);
+const loadScript = (src) => new Promise((ok, ng) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = ng; document.head.append(s); });
+
+// ---- Google マップ ----
+function googleKit(div) {
+  const g = google.maps;
+  const map = new g.Map(div, {
+    center: { lat: 36.3, lng: 137.8 }, zoom: 5, mapTypeId: "roadmap",
+    mapTypeControl: false, clickableIcons: false, streetViewControl: true, fullscreenControl: true,
+  });
+  const info = new g.InfoWindow();
+  // 文字や印を地図の上に置く部品
+  class Label extends g.OverlayView {
+    constructor(pos, node) { super(); this.pos = pos; this.node = node; node.style.position = "absolute"; g.OverlayView.preventMapHitsAndGesturesFrom(node); }
+    onAdd() { this.getPanes().overlayMouseTarget.append(this.node); }
+    draw() { const p = this.getProjection().fromLatLngToDivPixel(this.pos); if (p) { this.node.style.left = p.x + "px"; this.node.style.top = p.y + "px"; } }
+    onRemove() { this.node.remove(); }
+  }
+  const groups = { lines: [], grid: [], pick: [] };
+  const keep = (gr, o) => { groups[gr].push(o); return o; };
+  return {
+    kind: "google",
+    onClick(cb) { map.addListener("click", (e) => cb(e.latLng.lat(), e.latLng.lng())); },
+    onZoom(cb) { map.addListener("zoom_changed", cb); },
+    setView(lat, lon, z) { map.setCenter({ lat, lng: lon }); map.setZoom(z); },
+    getZoom() { return map.getZoom(); },
+    fit(pts) { const b = new g.LatLngBounds(); pts.forEach(([la, lo]) => b.extend({ lat: la, lng: lo })); map.fitBounds(b, 24); },
+    resize() {},
+    setBase(name) { map.setMapTypeId({ std: "roadmap", photo: "hybrid", terrain: "terrain" }[name] || "roadmap"); },
+    clear(gr) { groups[gr].forEach((o) => o.setMap(null)); groups[gr] = []; },
+    line(gr, pts, o) {
+      const path = pts.map(([la, lo]) => ({ lat: la, lng: lo }));
+      const opt = { path, map, clickable: false, strokeColor: o.color, strokeWeight: o.weight, strokeOpacity: o.opacity ?? 1 };
+      if (o.dash) Object.assign(opt, { strokeOpacity: 0, icons: [{ icon: { path: "M 0,-1 0,1", strokeOpacity: 1, strokeColor: o.color, scale: o.weight }, offset: "0", repeat: o.dash === "dot" ? "8px" : "14px" }] });
+      keep(gr, new g.Polyline(opt));
+    },
+    dot(gr, lat, lon, o) {
+      keep(gr, new g.Marker({ position: { lat, lng: lon }, map, clickable: false, zIndex: 999,
+        icon: { path: g.SymbolPath.CIRCLE, scale: o.radius, fillColor: o.fill, fillOpacity: o.fillOpacity ?? 1, strokeColor: "#fff", strokeWeight: 2 } }));
+    },
+    label(gr, lat, lon, node, tip) {
+      if (tip) { node.title = tip; node.style.cursor = "pointer"; node.addEventListener("click", (e) => { e.stopPropagation(); info.setContent(el("div", "pickpop", tip)); info.setPosition({ lat, lng: lon }); info.open({ map }); }); }
+      const lb = new Label(new g.LatLng(lat, lon), node); lb.setMap(map); keep(gr, lb);
+    },
+    rect(gr, s, w, n, e, o) {
+      keep(gr, new g.Rectangle({ bounds: { south: s, west: w, north: n, east: e }, map, clickable: false, strokeColor: o.stroke, strokeWeight: o.weight, fillColor: o.fill, fillOpacity: o.fillOpacity }));
+    },
+    popup(lat, lon, node) { info.setContent(node); info.setPosition({ lat, lng: lon }); info.open({ map }); },
+    closePopup() { info.close(); },
+  };
+}
+
+// ---- 国土地理院の地図（Google が使えないとき） ----
+async function gsiKit(div) {
+  if (!window.L) {
+    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.append(css);
+    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js");
+  }
+  div.textContent = "";
+  const map = L.map(div, { zoomControl: false });
+  L.control.zoom({ zoomInTitle: "拡大", zoomOutTitle: "縮小" }).addTo(map);
+  L.control.scale({ imperial: false }).addTo(map);
   const attr = '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>';
-  MAP_BASE.std = L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png", { maxZoom: 18, attribution: attr });
-  MAP_BASE.photo = L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg", { maxZoom: 18, attribution: attr });
-  MAP_BASE[store("mapBase") === "photo" ? "photo" : "std"].addTo(MAP);
-  MAP_LAYERS = { grid: L.layerGroup().addTo(MAP), lines: L.layerGroup().addTo(MAP), pick: L.layerGroup().addTo(MAP) };
-  MAP.on("click", (e) => offerPick(e.latlng));
-  MAP.on("zoomend", () => $("map").classList.toggle("far", MAP.getZoom() < 10));
-  MAP.setView([36.3, 137.8], 5);
-  syncBaseButtons();
-  return MAP;
+  const bases = {
+    std: L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png", { maxZoom: 18, attribution: attr }),
+    photo: L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg", { maxZoom: 18, attribution: attr }),
+    terrain: L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/relief/{z}/{x}/{y}.png", { maxZoom: 15, attribution: attr }),
+  };
+  bases.std.addTo(map);
+  const groups = { lines: L.layerGroup().addTo(map), grid: L.layerGroup().addTo(map), pick: L.layerGroup().addTo(map) };
+  map.setView([36.3, 137.8], 5);
+  return {
+    kind: "gsi",
+    onClick(cb) { map.on("click", (e) => cb(e.latlng.lat, e.latlng.lng)); },
+    onZoom(cb) { map.on("zoomend", cb); },
+    setView(lat, lon, z) { map.setView([lat, lon], z); },
+    getZoom() { return map.getZoom(); },
+    fit(pts) { map.fitBounds(L.latLngBounds(pts), { padding: [24, 24] }); },
+    resize() { map.invalidateSize(); },
+    setBase(name) { for (const [k, lay] of Object.entries(bases)) { if (k === name) { if (!map.hasLayer(lay)) lay.addTo(map); } else if (map.hasLayer(lay)) map.removeLayer(lay); } },
+    clear(gr) { groups[gr].clearLayers(); },
+    line(gr, pts, o) { L.polyline(pts, { interactive: false, color: o.color, weight: o.weight, opacity: o.opacity ?? 1, dashArray: o.dash === "dash" ? "8 6" : o.dash === "dot" ? "2 6" : null }).addTo(groups[gr]); },
+    dot(gr, lat, lon, o) { L.circleMarker([lat, lon], { radius: o.radius, color: "#fff", weight: 2, fillColor: o.fill, fillOpacity: o.fillOpacity ?? 1, interactive: false }).addTo(groups[gr]); },
+    label(gr, lat, lon, node, tip) {
+      const m = L.marker([lat, lon], { icon: L.divIcon({ className: node.className, html: node.firstChild, iconSize: [0, 0] }), keyboard: false, interactive: !!tip });
+      if (tip) m.bindTooltip(tip);
+      m.addTo(groups[gr]);
+    },
+    rect(gr, s, w, n, e, o) { L.rectangle([[s, w], [n, e]], { color: o.stroke, weight: o.weight, fillColor: o.fill, fillOpacity: o.fillOpacity, interactive: false }).addTo(groups[gr]); },
+    popup(lat, lon, node) { L.popup({ autoPan: true }).setLatLng([lat, lon]).setContent(node).openOn(map); },
+    closePopup() { map.closePopup(); },
+  };
+}
+
+// 地図を用意する（まず Google、だめなら国土地理院）
+function ensureMap() {
+  if (MK) return Promise.resolve(MK);
+  if (mapLoading) return mapLoading;
+  const div = $("map");
+  const finish = (kit) => {
+    MK = kit;
+    MK.onClick((lat, lon) => offerPick(lat, lon));
+    MK.onZoom(() => div.classList.toggle("far", MK.getZoom() < 10));
+    MK.setBase(store("mapBase") || "std");
+    syncBaseButtons();
+    $("mapNote").hidden = MK.kind === "google";
+    return MK;
+  };
+  const fallback = async () => { MK = null; return finish(await gsiKit(div)); };
+  mapLoading = new Promise((resolve) => {
+    let done = false;
+    const once = (fn) => (...a) => { if (done) return; done = true; resolve(fn(...a)); };
+    const toGsi = once(() => fallback());
+    window.__gmReady = once(() => finish(googleKit(div)));
+    // 鍵が使えない（制限・上限など）と Google から知らせが来たとき：あとからでも国土地理院に切り替える
+    window.gm_authFailure = () => {
+      if (!done) { toGsi(); return; }
+      if (MK && MK.kind === "google") { MK = null; fallback().then(() => { mapPlaceKey = null; updateMap(); }); }
+    };
+    setTimeout(toGsi, 12000);
+    loadScript(`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(GMAPS_KEY)}&language=ja&region=JP&loading=async&callback=__gmReady`).catch(toGsi);
+  });
+  return mapLoading;
 }
 function syncBaseButtons() {
-  const cur = MAP && MAP.hasLayer(MAP_BASE.photo) ? "photo" : "std";
+  const cur = store("mapBase") || "std";
   document.querySelectorAll("[data-base]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.base === cur)));
 }
 function showMapCard() {
   const card = $("mapCard");
-  if (!window.L) return;
   card.hidden = false;
   if (store("mapOpen") !== false) card.open = true;
-  if (card.open) { ensureMap(); setTimeout(() => MAP && MAP.invalidateSize(), 0); }
 }
 // 地図を押したところに印をつけ、「この地点で調べる」を出す
-function offerPick(ll) {
-  MAP_LAYERS.pick.clearLayers();
+function offerPick(lat, lon) {
+  MK.clear("pick");
   const box = el("div", "pickpop");
-  box.append(el("span", null, `北緯 ${ll.lat.toFixed(4)} / 東経 ${ll.lng.toFixed(4)}`));
+  box.append(el("span", null, `北緯 ${lat.toFixed(4)} / 東経 ${lon.toFixed(4)}`));
   const b = el("button", "primary", "この地点で調べる"); b.type = "button";
-  b.addEventListener("click", () => { MAP.closePopup(); MAP_LAYERS.pick.clearLayers(); pickPoint(ll.lat, ll.lng); });
+  b.addEventListener("click", () => { MK.closePopup(); MK.clear("pick"); pickPoint(lat, lon); });
   box.append(b);
-  L.circleMarker(ll, { radius: 6, color: "#fff", weight: 2, fillColor: MAP_COLORS.place, fillOpacity: 0.6 }).addTo(MAP_LAYERS.pick);
-  L.popup({ autoPan: true }).setLatLng(ll).setContent(box).openOn(MAP);
+  MK.dot("pick", lat, lon, { radius: 6, fill: MAP_COLORS.place, fillOpacity: 0.6 });
+  MK.popup(lat, lon, box);
 }
 function pickPoint(lat, lon) {
   const near = nearestArea(lat, lon);
@@ -1723,37 +1834,39 @@ function moonRiseSet(iso, lat, lon) {
   return { rise, set };
 }
 function setMapView(kind) {
-  if (!MAP || !STATE) return;
+  if (!MK || !STATE) return;
   const { latitude: lat, longitude: lon } = STATE.place;
-  if (kind === "near") MAP.setView([lat, lon], 15);
-  else if (kind === "area") MAP.setView([lat, lon], 11);
+  if (kind === "near") MK.setView(lat, lon, 15);
+  else if (kind === "area") MK.setView(lat, lon, 11);
   else {
     const pts = [[lat, lon]];
     if (STATE.path) for (const b of [STATE.path.bR, STATE.path.bS]) pts.push(destPoint(lat, lon, b, 105));
-    MAP.fitBounds(L.latLngBounds(pts), { padding: [24, 24] });
+    MK.fit(pts);
   }
 }
+// 文字の印（中に span を1つ入れる）
+const mapLabel = (cls, ...parts) => { const d = el("div", cls); const s = el("span"); parts.forEach((p) => s.append(p)); d.append(s); return d; };
 function updateMap() {
-  if (!MAP || !STATE || !selectedKey || !$("mapCard").open) return;
+  if (!MK || !STATE || !selectedKey || !$("mapCard").open) return;
   const { place } = STATE, lat = place.latitude, lon = place.longitude;
   const pk = keyOf(place);
-  if (mapPlaceKey !== pk) { mapPlaceKey = pk; MAP.setView([lat, lon], Math.max(MAP.getZoom(), 11) > 12 ? MAP.getZoom() : 11); }
+  if (mapPlaceKey !== pk) { const z = MK.getZoom(); mapPlaceKey = pk; MK.setView(lat, lon, z > 12 ? z : 11); }
   const date = selectedKey.slice(0, 10), t = keyToDate(selectedKey), h = +selectedKey.slice(11, 13);
-  const layer = MAP_LAYERS.lines; layer.clearLayers();
+  MK.clear("lines");
   const legend = $("mapLegend"); legend.textContent = "";
   const addLegend = (color, cls, text) => { const s = el("span"); const i = el("i", cls); i.style.borderTopColor = color; s.append(i, document.createTextNode(text)); legend.append(s); };
   // 色のついた地図でも見えるよう、白い縁どりの上に線を引く
-  const ray = (az, km, opt) => {
-    const ll = [[lat, lon], destPoint(lat, lon, az, km)];
-    L.polyline(ll, { interactive: false, color: "#fff", opacity: 0.85, weight: opt.weight + 3 }).addTo(layer);
-    L.polyline(ll, { interactive: false, opacity: 1, ...opt }).addTo(layer);
+  const ray = (az, km, o) => {
+    const pts = [[lat, lon], destPoint(lat, lon, az, km)];
+    if (!o.dash) MK.line("lines", pts, { color: "#fff", weight: o.weight + 3, opacity: 0.85 });
+    MK.line("lines", pts, o);
   };
   const st = sunTimes(date, lat, lon);
   if (!isNaN(st.sunrise)) { const az = bearingAt(st.sunrise, lat, lon); ray(az, 100, { color: MAP_COLORS.rise, weight: 3 }); addLegend(MAP_COLORS.rise, "", `日の出 ${fmtTime(st.sunrise)}・${compass(az)}（${Math.round(az)}°）`); }
   if (!isNaN(st.sunset)) { const az = bearingAt(st.sunset, lat, lon); ray(az, 100, { color: MAP_COLORS.set, weight: 3 }); addLegend(MAP_COLORS.set, "", `日の入り ${fmtTime(st.sunset)}・${compass(az)}（${Math.round(az)}°）`); }
   const mt = moonRiseSet(date, lat, lon);
-  if (mt.rise) { const az = moonBearing(mt.rise, lat, lon); ray(az, 40, { color: MAP_COLORS.moon, weight: 2, dashArray: "6 6" }); addLegend(MAP_COLORS.moon, "dash", `月の出 ${fmtTime(mt.rise)}・${compass(az)}（${Math.round(az)}°）`); }
-  if (mt.set) { const az = moonBearing(mt.set, lat, lon); ray(az, 40, { color: MAP_COLORS.moon, weight: 2, dashArray: "2 6" }); addLegend(MAP_COLORS.moon, "dash", `月の入り ${fmtTime(mt.set)}・${compass(az)}（${Math.round(az)}°）`); }
+  if (mt.rise) { const az = moonBearing(mt.rise, lat, lon); ray(az, 40, { color: MAP_COLORS.moon, weight: 2, dash: "dash" }); addLegend(MAP_COLORS.moon, "dash", `月の出 ${fmtTime(mt.rise)}・${compass(az)}（${Math.round(az)}°）`); }
+  if (mt.set) { const az = moonBearing(mt.set, lat, lon); ray(az, 40, { color: MAP_COLORS.moon, weight: 2, dash: "dot" }); addLegend(MAP_COLORS.moon, "dash", `月の入り ${fmtTime(mt.set)}・${compass(az)}（${Math.round(az)}°）`); }
   // 選んだ時間の太陽・月
   const sa = sunAlt(t, lat, lon);
   if (sa > -1) {
@@ -1768,30 +1881,40 @@ function updateMap() {
   // 地形：日の出・日の入りを遮る稜線
   const a = STATE.days.find((d) => d.date === date);
   if (a && a.terrain && CURRENT_TERRAIN) {
+    let ridge = false;
     for (const [time, diff, word] of [[a.terrain.rise, a.terrain.riseDiff, "朝の光を遮る稜線"], [a.terrain.set, a.terrain.setDiff, "夕方の光を遮る稜線"]]) {
       if (!time || Math.abs(diff) < TERRAIN_MIN || (word[0] === "朝" ? diff < 0 : diff > 0)) continue;
       const az = bearingAt(time, lat, lon);
       const prof = CURRENT_TERRAIN.profile[Math.round(az / TERRAIN_STEP) % CURRENT_TERRAIN.profile.length];
       if (!prof[2]) continue;
-      const icon = L.divIcon({ className: "ridge", html: "<span>▲</span>", iconSize: [0, 0] });
-      L.marker(destPoint(lat, lon, az, prof[2]), { icon, keyboard: false }).bindTooltip(`${word}（約${prof[2]}km先・見上げる角度${prof[1].toFixed(1)}°）`).addTo(layer);
+      const [rl, ro] = destPoint(lat, lon, az, prof[2]);
+      MK.label("lines", rl, ro, mapLabel("ridge", "▲"), `${word}（約${prof[2]}km先・見上げる角度${prof[1].toFixed(1)}°）`);
+      ridge = true;
     }
+    if (ridge) legend.append(el("span", null, "▲＝日の出・日の入りの光を遮る山の稜線"));
   }
-  // 光の通り道の点
+  // 光の通り道の点：その方向の 20・50・100km 先の上空にある低い雲の量
   if (a && a.path && STATE.path) {
     for (const [b, vals, word] of [[STATE.path.bR, a.path.rise, "日の出"], [STATE.path.bS, a.path.set, "日の入り"]]) {
       PATH_KM.forEach((km, i) => {
         const v = vals[i];
         const cls = !v ? "na" : v.low <= 20 ? "ok" : v.low >= 60 ? "bad" : "mid";
-        const span = el("span", null, v ? v.low + "%" : "—");
-        const icon = L.divIcon({ className: "pathdot " + cls, html: span, iconSize: [0, 0] });
-        L.marker(destPoint(lat, lon, b, km), { icon, keyboard: false })
-          .bindTooltip(v ? `${word}の時間・${km}km先：下層${v.low}%・中層${v.mid}%・上層${v.high}%` : `${word}の時間・${km}km先：予報なし`).addTo(layer);
+        const [pl, po] = destPoint(lat, lon, b, km);
+        MK.label("lines", pl, po, mapLabel("pathdot " + cls, el("small", null, km + "km"), document.createTextNode(v ? `雲${v.low}%` : "予報なし")),
+          v ? `${word}の時刻に、${km}km先の上空にある低い雲：${v.low}%（中くらいの高さの雲${v.mid}%・高い雲${v.high}%）` : `${word}の時刻・${km}km先：予報なし`);
       });
     }
-    legend.append(el("span", "note", "線の上の数字＝日の出・日の入りの時間の、20・50・100km先の下層の雲（緑＝20%以下、橙＝中くらい、灰＝60%以上で光が遮られやすい）"));
+    const exp = el("div", "pathexp");
+    exp.append(el("b", null, "線の上の「雲〇%」とは"));
+    exp.append(el("span", null, "朝日・夕日の光は、太陽の方向から何十kmも空を通ってやってきます。その通り道（20・50・100km先）の上空に、低い雲がどれだけあるかの予報です。日の出・日の入りの時刻の値です。"));
+    const keyRow = el("span", "pathkey");
+    for (const [cls, text] of [["ok", "20%以下：光が届きやすい"], ["mid", "21〜59%：ところどころ遮られる"], ["bad", "60%以上：光が遮られやすい"]]) {
+      const k = el("span"); k.append(el("i", "pk " + cls), document.createTextNode(text)); keyRow.append(k);
+    }
+    exp.append(keyRow);
+    legend.append(exp);
   }
-  L.circleMarker([lat, lon], { radius: 7, color: "#fff", weight: 2, fillColor: MAP_COLORS.place, fillOpacity: 1, interactive: false }).addTo(layer);
+  MK.dot("lines", lat, lon, { radius: 7, fill: MAP_COLORS.place });
   drawGrid();
 }
 
@@ -1816,8 +1939,8 @@ async function fetchGrid(place, start, end) {
   }) };
 }
 async function drawGrid() {
-  if (!MAP) return;
-  MAP_LAYERS.grid.clearLayers();
+  if (!MK) return;
+  MK.clear("grid");
   if (!gridOn || !LOADED) return;
   const want = `${keyOf(LOADED.place)}:${LOADED.start}:${addDays(LOADED.end, 1)}`;
   if (!GRID || GRID.key !== want) {
@@ -1836,29 +1959,27 @@ async function drawGrid() {
     const v = r ? r[gridKind] : null;
     if (v == null) return;
     any = true;
-    L.rectangle([[p[0] - dLat, p[1] - dLon], [p[0] + dLat, p[1] + dLon]], { color: "#5d6b7a", weight: 0.6, fillColor: "#2b3440", fillOpacity: 0.05 + 0.55 * v / 100, interactive: false }).addTo(MAP_LAYERS.grid);
+    MK.rect("grid", p[0] - dLat, p[1] - dLon, p[0] + dLat, p[1] + dLon, { stroke: "#5d6b7a", weight: 0.6, fill: "#2b3440", fillOpacity: 0.05 + 0.55 * v / 100 });
     // 数字は四角の左上に置く（真ん中の地点の印と重ならないように）
-    L.marker([p[0] + dLat * 0.6, p[1] - dLon * 0.6], { icon: L.divIcon({ className: "gridlabel", html: `<span>${Math.round(v)}%</span>`, iconSize: [0, 0] }), interactive: false, keyboard: false }).addTo(MAP_LAYERS.grid);
+    MK.label("grid", p[0] + dLat * 0.6, p[1] - dLon * 0.6, mapLabel("gridlabel", `${Math.round(v)}%`));
   });
   const legend = $("mapLegend");
   legend.querySelectorAll(".gridnote").forEach((n) => n.remove());
   const s = el("span", "gridnote");
-  if (any) { s.append(el("i", "box")); s.append(document.createTextNode(`四角＝${+selectedKey.slice(11, 13)}時台の${gridKind === "c" ? "雲の量（全体）" : "下層の雲"}。濃いほど雲が多い（15kmごと）`)); }
+  if (any) { s.append(el("i", "box")); s.append(document.createTextNode(`四角＝${+selectedKey.slice(11, 13)}時台の${gridKind === "c" ? "雲の量（全体）" : "低い雲の量"}。濃いほど雲が多い（15kmごと）`)); }
   else s.append(document.createTextNode("この時間は周りの雲の予報がありません（周りの雲は約10日先まで）"));
   legend.append(s);
 }
 document.querySelectorAll("[data-base]").forEach((b) => b.addEventListener("click", () => {
-  if (!MAP) return;
-  const want = b.dataset.base;
-  for (const [k, lay] of Object.entries(MAP_BASE)) { if (k === want) { if (!MAP.hasLayer(lay)) lay.addTo(MAP); } else if (MAP.hasLayer(lay)) MAP.removeLayer(lay); }
-  store("mapBase", want); syncBaseButtons();
+  store("mapBase", b.dataset.base); syncBaseButtons();
+  if (MK) MK.setBase(b.dataset.base);
 }));
 document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => setMapView(b.dataset.view)));
 $("gridBtn").addEventListener("click", () => {
   gridOn = !gridOn;
   $("gridBtn").setAttribute("aria-pressed", String(gridOn));
   $("gridKind").hidden = !gridOn;
-  if (gridOn && MAP && STATE && MAP.getZoom() > 10) MAP.setView([STATE.place.latitude, STATE.place.longitude], 10);
+  if (gridOn && MK && STATE && MK.getZoom() > 10) MK.setView(STATE.place.latitude, STATE.place.longitude, 10);
   if (!gridOn) $("mapLegend").querySelectorAll(".gridnote").forEach((n) => n.remove());
   drawGrid();
 });
@@ -1869,14 +1990,12 @@ document.querySelectorAll("[data-kind]").forEach((b) => b.addEventListener("clic
 }));
 $("mapCard").addEventListener("toggle", () => {
   const card = $("mapCard");
-  store("mapOpen", card.open);
-  if (card.open && ensureMap()) { MAP.invalidateSize(); mapPlaceKey = null; updateMap(); }
+  if (STATE) store("mapOpen", card.open);
+  if (card.open) ensureMap().then(() => { MK.resize(); mapPlaceKey = null; updateMap(); });
 });
 $("mapPick").addEventListener("click", () => {
-  if (!window.L) { setStatus("地図を読み込めませんでした。電波の状態を確認してください。", true); return; }
   const card = $("mapCard");
   card.hidden = false; card.open = true;
-  ensureMap(); MAP.invalidateSize();
   card.scrollIntoView({ block: "start", behavior: "smooth" });
   setStatus("地図を拡大して、撮りたい地点を押してください。");
 });
