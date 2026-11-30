@@ -330,9 +330,18 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
 .maplegend i.dash { border-top-style: dashed; }
 .maplegend i.box { height: 12px; border: 1px solid var(--muted); border-radius: 2px; background: rgba(43, 52, 64, .45); }
 .pathdot span, .gridlabel span, .ridge span { display: inline-block; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pathdot span { display: grid !important; line-height: 1.15; min-width: 44px; padding: 2px 6px; border-radius: 10px; text-align: center; font-size: 11px; color: #fff; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); transform: translate(-50%, -50%); }
+.pathdot span { display: grid !important; width: max-content; line-height: 1.15; min-width: 44px; padding: 2px 6px; border-radius: 10px; text-align: center; font-size: 11px; color: #fff; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); transform: translate(-50%, -50%); }
 .pathdot span small { font-size: 9px; font-weight: 500; opacity: .9; }
 .pathdot.ok span, i.pk.ok { background: #1f7a55; }
+.pathdot.thin span, i.pk.thin { background: #6f93c2; }
+.pathdot.thin2 span { background: #4e6f99; }
+.pl-cell.thin { background: color-mix(in srgb, var(--cloud-high) 35%, var(--surface)); }
+.pl-cell.thin2 { background: color-mix(in srgb, var(--cloud-high) 70%, var(--surface)); }
+.front { display: grid; gap: 4px; }
+.sr-sun { font-size: .76rem; font-weight: 700; }
+.sr-sun.ok { color: var(--good); }
+.sr-sun.mid { color: var(--accent); }
+.sr-sun.bad { color: var(--warn); }
 .pathdot.mid span, i.pk.mid { background: #b8621b; }
 .pathdot.bad span, i.pk.bad { background: #3a4756; }
 .pathexp { display: grid; gap: 4px; margin-top: 4px; padding: 8px 10px; border-radius: 10px; background: var(--bg); font-size: .78rem; }
@@ -419,7 +428,7 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
   </section>
 
   <details class="mapcard" id="mapCard" hidden>
-    <summary>地図<small>太陽と月の方角・朝日夕日は雲に隠れる？・周りの雲</small></summary>
+    <summary>地図<small>太陽と月の方角・太陽は見える？・周りの雲</small></summary>
     <div class="mapbody">
       <div class="mapbar">
         <span class="seg" role="group" aria-label="地図の種類"><button type="button" data-base="std" aria-pressed="true">地図</button><button type="button" data-base="photo" aria-pressed="false">写真</button><button type="button" data-base="terrain" aria-pressed="false">地形</button></span>
@@ -474,7 +483,7 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
     <span>マジックアワー：ゴールデンアワー＝太陽が地平線の上6度〜下4度、ブルーアワー＝下4度〜下6度。星空の暗い時間＝太陽が地平線の下18度より低い時間。太陽と月の計算は SunCalc。山の影は「地形の目安」で計算し、建物の影は考えていません。</span>
     <span>光の角度：太陽の高さ・光が来る方角・影の長さ（背丈の何倍か）は、太陽の位置から計算した事実の数字です。「斜光」「夕焼け」の言葉は、太陽の高さが6°以下の時間（ゴールデンアワー）だけに使います。正午の太陽の高さは、その場所の夏至・冬至の正午と並べて表示します。</span>
     <span>日照：その1時間（60分）のうち日が差す時間の予報（気象庁）。地形の目安：国土地理院の標高データ（近くは約10mごと、立っている地点は分かる所では約5mごと）から、全方位32km先までの山の稜線を調べ、太陽が稜線を越える時刻を計算。「見る高さ」を選ぶと、その高さから見た稜線で計算し直します（建物や木は含まず、平地との差が5分以上のときだけ表示）。</span>
-    <span>地図：Google マップ（読み込めないときは<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>の地図）。朝日・夕日は雲に隠れる？：太陽は低くなるほど遠くの空の雲の向こうに入るため、日の出・日の入りの方向へ20・50・100km先の上空の低い雲（気象庁の予報）を、その雲が太陽の前に来る時刻（低い雲の高さを約1.5kmとし、地球の丸みも入れて計算）と並べて表示。周りの雲：選んだ場所を中心に15kmごと・縦横5地点の、気象庁の予報。</span>
+    <span>地図：Google マップ（読み込めないときは<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>の地図）。太陽は見える？：その時間の太陽を見上げた線が、低い雲（約1km）・中くらいの雲（約4km）・高い雲（約8km）の高さを通る空の場所を計算し（地球の丸みも入れる）、そこの雲の予報（気象庁、8・25・60km先と真上）で判定。低い雲か中くらいの雲が60%以上で「隠れやすい」、低い雲20%以下かつ中くらいの雲30%未満で「見えやすい」。60kmより遠くを通るときは60km先の予報で代用。周りの雲：選んだ場所を中心に15kmごと・縦横5地点の、気象庁の予報。</span>
     <span>スポット検索：<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>（Nominatim）。市区町村の一覧：Geolonia 住所データ。</span>
     <span>お気に入りと最近見た場所は、この端末のこのブラウザの中だけに保存されます。</span>
     </details>
@@ -790,60 +799,82 @@ function destPoint(lat, lon, bearing, km) {
   const b = bearing / DEG;
   return [lat + km * Math.cos(b) / 111.32, lon + km * Math.sin(b) / (111.32 * Math.cos(lat / DEG))];
 }
-const PATH_KM = [20, 50, 100];
-// 朝日・夕日が雲に隠れるか
-//   太陽が低くなるほど、遠くの空の雲が太陽の前に来る。低い雲の高さを約1.5kmとして、
-//   20・50・100km先の雲が太陽の前に来る時刻（沈む何分前／昇って何分後）を、地球の丸みも入れて計算する
-const LOW_CLOUD_KM = 1.5;
-const cloudAngle = (km) => Math.atan((LOW_CLOUD_KM - (km * km) / (2 * 6371) * 0.87) / km) * DEG;
-function pathMinutes(iso, lat, lon, morning) {
-  const st = sunTimes(iso, lat, lon), base = (morning ? st.sunrise : st.sunset).getTime();
-  return PATH_KM.map((km) => {
-    const ang = cloudAngle(km);
-    for (let m = 0; m <= 180; m++) {
-      const t = new Date(base + (morning ? m : -m) * 60000);
-      if (apparentAlt(sunAlt(t, lat, lon)) >= ang) return m;
-    }
-    return null;
-  });
-}
-const cloudWord = (v) => (!v ? "予報なし" : v.low <= 20 ? "雲少ない" : v.low >= 60 ? "雲多い" : "雲あり");
-const cloudCls = (v) => (!v ? "na" : v.low <= 20 ? "ok" : v.low >= 60 ? "bad" : "mid");
-const minLabel = (m, morning) => (m == null ? "" : m <= 5 ? (morning ? "昇ってすぐ" : "沈む直前") : (morning ? `昇って${m}分後まで` : `沈む${m}分前から`));
-// ひとことのまとめ
-function pathSummary(vals, mins, morning) {
-  const sun = morning ? "朝日" : "夕日";
-  const idx = [0, 1, 2].filter((i) => vals[i]);
-  if (!idx.length) return null;
-  const firstBad = idx.find((i) => vals[i].low >= 60);
-  if (idx.every((i) => vals[i].low <= 20)) return { cls: "ok", text: morning ? "太陽の方向の空に低い雲が少なく、昇ってすぐから朝日が見えやすい" : "太陽の方向の空に低い雲が少なく、沈む直前まで夕日が見えやすい" };
-  if (firstBad === 0) return { cls: "bad", text: `太陽の方向の近くに低い雲が多く、${morning ? `昇ってから${mins[0]}分ほどは` : `沈む${mins[0]}分ほど前から`}${sun}が雲に隠れやすい` };
-  if (firstBad != null) return { cls: "mid", text: `${morning ? `昇ってから${mins[firstBad]}分ほどは` : `沈む${mins[firstBad]}分ほど前から`}、遠くの低い雲に${sun}が隠れやすい（${morning ? "そのあとは" : "それまでは"}見えやすい）` };
-  return { cls: "mid", text: `太陽の方向の空に低い雲がところどころあり、${sun}が雲に隠れる時間があるかもしれない` };
-}
-
-// 日の出・日の入りの方角へ 20・50・100km 先の雲（気象庁の予報、約10日先まで）
-async function fetchPath(place, start, end) {
+// ================================================================
+// その時間の太陽は見える？（太陽の方向の空の雲）
+//   自分から太陽を見上げた線が、低い雲・中くらいの高さの雲・高い雲の高さを通る場所を計算し、
+//   その場所の雲の予報で判定する。太陽が高いと真上近く、低いと何十kmも先の空になる。
+//   雲の高さの目安：低い雲 1km・中くらい 4km・高い雲 8km（地球の丸みも入れる）
+// ================================================================
+const LAYERS = [["low", "低い雲", 1], ["mid", "中くらいの高さの雲", 4], ["high", "高い雲", 8]];
+const SKY_KM = [8, 25, 60];     // 予報を取る距離（これより近い所は真上の予報を使う）
+const SKY_STEP = 20;            // 何度ごとの方角で取るか
+// 太陽の高さ alt（度）で見上げた線が、高さ h km を通る水平の距離（km）
+const crossKm = (alt, h) => { const Re = 6371 / 0.87, t = Math.tan(Math.max(alt, 0) / DEG); return (-t + Math.sqrt(t * t + 2 * h / Re)) * Re; };
+async function fetchSky(place, start, end) {
   const { latitude: lat, longitude: lon } = place;
-  const today = tokyoToday();
-  const jmaEnd = end < addDays(today, 10) ? end : addDays(today, 10);
+  const jmaEnd = end < addDays(tokyoToday(), 10) ? end : addDays(tokyoToday(), 10);
   if (start > jmaEnd) return null;
-  const st = sunTimes(start, lat, lon);
-  const bR = bearingAt(st.sunrise, lat, lon), bS = bearingAt(st.sunset, lat, lon);
-  const pts = [...PATH_KM.map((d) => destPoint(lat, lon, bR, d)), ...PATH_KM.map((d) => destPoint(lat, lon, bS, d))];
+  // 表示する日の、日の出〜日の入りの太陽の方角の範囲だけ取る
+  let lo = 360, hi = 0;
+  for (let d = start; d <= jmaEnd; d = addDays(d, 1)) {
+    const st = sunTimes(d, lat, lon);
+    lo = Math.min(lo, bearingAt(st.sunrise, lat, lon)); hi = Math.max(hi, bearingAt(st.sunset, lat, lon));
+  }
+  const azs = [];
+  for (let a = Math.floor((lo - 10) / SKY_STEP) * SKY_STEP; a <= hi + 10; a += SKY_STEP) azs.push((a + 360) % 360);
+  const pts = [[lat, lon, null, 0]];
+  for (const a of azs) for (const d of SKY_KM) pts.push([...destPoint(lat, lon, a, d), a, d]);
   const res = await getJSON("https://api.open-meteo.com/v1/jma", {
     latitude: pts.map((p) => p[0].toFixed(4)).join(","), longitude: pts.map((p) => p[1].toFixed(4)).join(","),
     models: "jma_seamless", timezone: JST, start_date: start, end_date: jmaEnd,
     hourly: "cloud_cover_low,cloud_cover_mid,cloud_cover_high",
   });
   const list = Array.isArray(res) ? res : [res];
-  const maps = list.map((r) => {
+  return { pts, maps: list.map((r) => {
     const m = {}, h = r.hourly;
     h.time.forEach((t, k) => { if (h.cloud_cover_low[k] != null) m[t.slice(0, 13)] = { low: h.cloud_cover_low[k], mid: h.cloud_cover_mid[k], high: h.cloud_cover_high[k] }; });
     return m;
-  });
-  return { bR, bS, rise: maps.slice(0, 3), set: maps.slice(3, 6) };
+  }) };
 }
+let SKY = null;
+// ある時刻の太陽について、見上げた線が通る各層の場所と雲の量
+function sunFrontAt(t, place) {
+  if (!SKY) return null;
+  const { latitude: lat, longitude: lon } = place;
+  const alt = apparentAlt(sunAlt(t, lat, lon));
+  if (alt < 0) return null;
+  const az = bearingAt(t, lat, lon), key = jstHourKey(t);
+  const angDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+  const layers = LAYERS.map(([k, name, h]) => {
+    const d = crossKm(alt, h);
+    let idx = 0;
+    if (d >= 4) {
+      let best = Infinity;
+      SKY.pts.forEach((p, i) => { if (!i) return; const s = angDiff(p[2], az) / SKY_STEP * 2 + Math.abs(Math.log(p[3] / Math.min(d, 60))); if (s < best) { best = s; idx = i; } });
+      if (angDiff(SKY.pts[idx][2], az) > SKY_STEP) idx = -1;   // 取っていない方角
+    }
+    const r = idx >= 0 ? SKY.maps[idx][key] : null;
+    return { k, name, d, v: r ? r[k] : null };
+  });
+  if (layers.some((x) => x.v == null)) return { alt, az, layers, verdict: null };
+  const [low, mid, high] = layers.map((x) => x.v);
+  let cls, text;
+  if (low >= 60 || mid >= 60) { cls = "bad"; text = "太陽は雲に隠れやすい"; }
+  else if (low <= 20 && mid < 30) { cls = "ok"; text = high >= 30 ? "太陽は見えやすい（高い薄い雲越し）" : "太陽は見えやすい"; }
+  else { cls = "mid"; text = "太陽はときどき雲に隠れそう"; }
+  const why = low >= 60 ? "太陽の方向の空に低い雲が多い" : mid >= 60 ? "太陽の方向の空に中くらいの高さの雲が多い" : "";
+  return { alt, az, layers, verdict: { cls, text, why } };
+}
+// その1時間のうち、太陽が出ている時刻を選んで判定（日が差す時間の真ん中に近い時刻）
+function sunFront(key, place) {
+  const base = jstDate(key.slice(0, 10), +key.slice(11, 13)).getTime();
+  for (const m of [30, 15, 45, 5, 55]) {
+    const t = new Date(base + m * 60000);
+    if (apparentAlt(sunAlt(t, place.latitude, place.longitude)) >= 0.5) return sunFrontAt(t, place);
+  }
+  return null;
+}
+const layerCls = (k, v) => (v == null ? "na" : k === "high" ? (v >= 70 ? "thin2" : "thin") : v <= 20 ? "ok" : v >= 60 ? "bad" : "mid");
 
 // 地形：国土地理院の標高データ（標高を色に置き換えた地図画像）から、全方位の山の稜線の高さ（角度）を求める
 //   近く（3kmまで）は約10mごと、10kmまでは約40mごと、その先は約150mごとの細かさで読む
@@ -1021,15 +1052,8 @@ function analyzeDay(map, date, place, extra = {}) {
     pop: pops.length ? Math.max(...pops) : null,
     rep, isRef: all.length > 0 && all.every((r) => r.src === "ec"),
   };
-  // 光の通り道：日の出・日の入りの時刻（近いほうの正時）の、太陽の方角の雲
-  let path = null;
-  if (extra.path) {
-    const at = (t, maps) => { const k = jstHourKey(new Date(t.getTime() + 1800000)); return maps.map((m) => m[k] || null); };
-    path = { bR: extra.path.bR, bS: extra.path.bS, rise: at(st.sunrise, extra.path.rise), set: at(st.sunset, extra.path.set) };
-    if (path.rise.every((x) => !x) && path.set.every((x) => !x)) path = null;
-  }
   const terrain = terrainSun(date, place, extra.terrain);
-  return { date, st, srH, ssH, byHour, kind, summary, slots, magic, night, darkRows, row, path, terrain, terrainFailed: !extra.terrain };
+  return { date, st, srH, ssH, byHour, kind, summary, slots, magic, night, darkRows, row, terrain, terrainFailed: !extra.terrain };
 }
 
 // ================================================================
@@ -1124,6 +1148,14 @@ function renderHero(key) {
   const left = el("div"); left.style.display = "grid"; left.style.gap = "8px";
   const m = hourMemo(r, sunlight(key, place));
   left.append(stats, el("div", "memo" + (m.judge ? " " + m.judge : ""), m.text));
+  const f = sunFront(key, place);
+  if (f && f.verdict) {
+    const fb = el("div", "front");
+    fb.append(el("span", "pl-title", `太陽は見える？（${compass(f.az)}・高さ${Math.round(f.alt)}°の方向の空）`));
+    fb.append(el("span", "pl-sum " + f.verdict.cls, f.verdict.text + (f.verdict.why ? `：${f.verdict.why}` : "")));
+    fb.append(frontCells(f));
+    left.append(fb);
+  }
   grid.append(left, skyBox(r));
   hero.append(grid);
 
@@ -1269,6 +1301,18 @@ function renderTimeline(a, map, place) {
 // 日ごとの詳しい欄：上に判定（いつも表示）、下は見出しを押して切り替える
 // 「\u200b」は、折り返してよい場所の目印（画面には出ない）
 const DAY_TABS = [["magic", "マジック\u200bアワー"], ["slots", "撮影の\u200b時間帯"], ["stars", "星空"], ["timeline", "タイム\u200bライン"]];
+// 太陽の方向の空の雲（低い・中くらい・高い）を3つのます目で
+const SHORT_LAYER = { low: "低い雲", mid: "中くらいの雲", high: "高い雲" };
+function frontCells(f) {
+  const cells = el("div", "pl-cells");
+  for (const x of f.layers) {
+    const c = el("span", "pl-cell " + layerCls(x.k, x.v));
+    c.append(el("small", null, SHORT_LAYER[x.k]), el("b", null, x.v == null ? "—" : x.v + "%"));
+    c.title = `太陽を見上げた線が${x.name}の高さを通る空（約${Math.round(x.d)}km先）の、${x.name}の予報`;
+    cells.append(c);
+  }
+  return cells;
+}
 function renderDayBody(a, map, place) {
   const body = el("div", "day-body");
   const sun = el("div", "sun");
@@ -1337,25 +1381,15 @@ function renderDayBody(a, map, place) {
       const t = isMorning ? a.terrain.rise : a.terrain.set, d = isMorning ? a.terrain.riseDiff : a.terrain.setDiff;
       if (t && Math.abs(d) >= TERRAIN_MIN) tile.append(el("div", "note", isMorning ? `地形：直接の光は ${fmtTime(t)} から` : (d < 0 ? `地形：${fmtTime(t)} に山の陰に入り、直接の光が終わる` : `地形：直接の光は ${fmtTime(t)} まで`)));
     }
-    if (a.path) {
-      const vals = isMorning ? a.path.rise : a.path.set, b = isMorning ? a.path.bR : a.path.bS;
-      if (vals.some(Boolean)) {
-        const mins = pathMinutes(a.date, place.latitude, place.longitude, isMorning);
-        const sum = pathSummary(vals, mins, isMorning);
-        const pbox = el("div", "pathline");
-        pbox.append(el("span", "pl-title", `${isMorning ? "朝日" : "夕日"}は雲に隠れる？（${compass(b)}の方向）`));
-        if (sum) pbox.append(el("span", "pl-sum " + sum.cls, sum.text));
-        const cells = el("div", "pl-cells");
-        PATH_KM.forEach((km, i) => {
-          const v = vals[i];
-          const c = el("span", "pl-cell " + cloudCls(v));
-          c.append(el("small", null, minLabel(mins[i], isMorning) || `${km}km先`), el("b", null, cloudWord(v)));
-          c.title = v ? `${minLabel(mins[i], isMorning)}、${km}km先の上空が太陽の前に来ます。そこの低い雲の予報 ${v.low}%` : "";
-          cells.append(c);
-        });
-        pbox.append(cells);
-        tile.append(pbox);
-      }
+    // 朝日・夕日は見える？：日の出の20分後・日の入りの20分前の太陽で判定
+    const tt = new Date((isMorning ? a.st.sunrise : a.st.sunset).getTime() + (isMorning ? 20 : -20) * 60000);
+    const f = sunFrontAt(tt, place);
+    if (f && f.verdict) {
+      const pbox = el("div", "pathline");
+      pbox.append(el("span", "pl-title", `${isMorning ? "朝日" : "夕日"}は見える？（${fmtTime(tt)}ごろ・${compass(f.az)}の空）`));
+      pbox.append(el("span", "pl-sum " + f.verdict.cls, f.verdict.text + (f.verdict.why ? `：${f.verdict.why}` : "")));
+      pbox.append(frontCells(f));
+      tile.append(pbox);
     }
     pair.append(tile);
   }
@@ -1371,6 +1405,8 @@ function renderDayBody(a, map, place) {
       const mid = el("span", "sr-mid");
       mid.append(el("span", "sr-wx", `${weatherName(s.r.code, s.r.cloud)}・${Math.round(s.r.temp)}℃（体感${Math.round(s.r.feel)}℃）・風${s.r.wind.toFixed(1)}m・降水${popText(s.r.pop)}`));
       mid.append(el("span", "sr-memo", s.text));
+      const sf = sunFront(keyOfHour(a.date, s.hour), place);
+      if (sf && sf.verdict) mid.append(el("span", "sr-sun " + sf.verdict.cls, sf.verdict.text));
       const right = el("span", "sr-right");
       right.append(el("b", null, s.r.cloud + "%"));
       const lay = el("span", "sr-layers");
@@ -1573,16 +1609,16 @@ async function showPlace(place, opts = {}) {
   try {
     // 夜（翌朝まで）を見るため、1日先まで取る
     const tk = keyOf(place);
-    const [map, path, raw] = await Promise.all([
+    const [map, sky, raw] = await Promise.all([
       fetchAll(place.latitude, place.longitude, start, addDays(end, 1)),
-      fetchPath(place, start, end).catch(() => null),
+      fetchSky(place, start, end).catch(() => null),
       (TERRAIN_CACHE[tk] ? Promise.resolve(TERRAIN_CACHE[tk]) : fetchTerrain(place)).catch(() => null),
     ]);
     if (my !== runId) return;
     if (raw) TERRAIN_CACHE[tk] = raw;
     EYE = +(store("eye:" + tk) || 1.5);
     syncEye();
-    LOADED = { place, map, path, raw, start, end };
+    LOADED = { place, map, sky, raw, start, end };
     renderResults(null);
     setCompact(true);
     $("listTitle").textContent = mode === "week" ? "1週間の予報" : mode === "fortnight" ? "2週間の予報" : "日ごとの予報";
@@ -1595,14 +1631,15 @@ async function showPlace(place, opts = {}) {
 }
 // 取ってきた予報から、画面全体を作る（見る高さを変えたときは、選んだ時間と開いた日をそのままに作り直す）
 function renderResults(keepKey) {
-  const { place, map, path, raw, start, end } = LOADED;
+  const { place, map, sky, raw, start, end } = LOADED;
+  SKY = sky;
   CURRENT_TERRAIN = raw ? terrainProfile(raw, EYE) : null;
   $("coord").textContent = `北緯 ${place.latitude.toFixed(3)} / 東経 ${place.longitude.toFixed(3)}` + (raw ? ` / 標高 約${Math.round(raw.ground)}m` : "");
   $("eyeRow").hidden = !raw;
   const openDates = new Set([...document.querySelectorAll("#days details.day[open]")].map((d) => d.dataset.date));
   const days = [];
-  for (let d = start; d <= end; d = addDays(d, 1)) days.push(analyzeDay(map, d, place, { path, terrain: CURRENT_TERRAIN }));
-  STATE = { place, map, days, path };
+  for (let d = start; d <= end; d = addDays(d, 1)) days.push(analyzeDay(map, d, place, { terrain: CURRENT_TERRAIN }));
+  STATE = { place, map, days };
   // 大きなカードと時間ごと：今日を含むなら「いま」から、そうでなければその日の朝4時から
   const nowKey = jstHourKey(new Date());
   const firstKey = start === tokyoToday() && map[nowKey] ? nowKey : keyOfHour(start, 4);
@@ -1878,7 +1915,9 @@ function setMapView(kind) {
   else if (kind === "area") MK.setView(lat, lon, 11);
   else {
     const pts = [[lat, lon]];
-    if (STATE.path) for (const b of [STATE.path.bR, STATE.path.bS]) pts.push(destPoint(lat, lon, b, 105));
+    const f = selectedKey && sunFront(selectedKey, STATE.place);
+    if (f) f.layers.forEach((x) => pts.push(destPoint(lat, lon, f.az, Math.min(x.d, 60) + 3)));
+    else for (const az of [90, 270]) pts.push(destPoint(lat, lon, az, 30));
     MK.fit(pts);
   }
 }
@@ -1909,7 +1948,8 @@ function updateMap() {
   const sa = sunAlt(t, lat, lon);
   if (sa > -1) {
     const az = bearingAt(t, lat, lon);
-    ray(az, 30, { color: MAP_COLORS.now, weight: 5 });
+    const fr0 = sunFront(selectedKey, place);
+    ray(az, fr0 ? Math.max(30, Math.min(Math.max(...fr0.layers.map((x) => x.d)), 60) + 8) : 30, { color: MAP_COLORS.now, weight: 5 });
     addLegend(MAP_COLORS.now, "", `${h}時台の太陽・${compass(az)}（${Math.round(az)}°）・高さ${Math.round(sa)}°`);
   } else if (moonAlt(t, lat, lon) > 0) {
     const az = moonBearing(t, lat, lon);
@@ -1931,26 +1971,26 @@ function updateMap() {
     }
     if (ridge) legend.append(el("span", null, "▲＝日の出・日の入りの光を遮る山の稜線"));
   }
-  // 朝日・夕日を隠すかもしれない雲の点：太陽が低くなるにつれて、近い点→遠い点の順に太陽の前に来る
-  if (a && a.path && STATE.path) {
-    for (const [b, vals, morning] of [[STATE.path.bR, a.path.rise, true], [STATE.path.bS, a.path.set, false]]) {
-      const mins = pathMinutes(date, lat, lon, morning);
-      PATH_KM.forEach((km, i) => {
-        const v = vals[i];
-        const [pl, po] = destPoint(lat, lon, b, km);
-        MK.label("lines", pl, po, mapLabel("pathdot " + cloudCls(v), el("small", null, minLabel(mins[i], morning)), document.createTextNode(cloudWord(v))),
-          v ? `${minLabel(mins[i], morning)}、ここ（${km}km先）の上空が太陽の前に来ます。ここの低い雲の予報 ${v.low}%` : "予報なし");
-      });
+  // 選んだ時間の太陽：見上げた線が各層の雲の高さを通る場所に、その雲の量を置く
+  const fr = sunFront(selectedKey, place);
+  if (fr) {
+    for (const x of fr.layers) {
+      const km = Math.min(x.d, 60);
+      const [pl, po] = destPoint(lat, lon, fr.az, Math.max(km, 0.3));
+      MK.label("lines", pl, po, mapLabel("pathdot " + layerCls(x.k, x.v), el("small", null, SHORT_LAYER[x.k]), document.createTextNode(x.v == null ? "—" : x.v + "%")),
+        `${h}時台の太陽を見上げた線は、約${Math.round(x.d)}km先で${x.name}の高さ（約${LAYERS.find((y) => y[0] === x.k)[2]}km）を通ります。そこの${x.name}の予報 ${x.v == null ? "なし" : x.v + "%"}`);
     }
-    const exp = el("div", "pathexp");
-    exp.append(el("b", null, "線の上の丸の見かた"));
-    exp.append(el("span", null, "太陽は低くなるほど、遠くの空の雲の向こう側に入ります。丸は「その時刻に太陽の前に来る空」の低い雲の予報です。例：「沈む10分前から／雲多い」なら、沈む10分ほど前から夕日が雲に隠れやすい、という意味です。朝は「昇って〇分後まで」雲に隠れやすい、と読みます。"));
-    const keyRow = el("span", "pathkey");
-    for (const [cls, text] of [["ok", "雲少ない：太陽が見えやすい"], ["mid", "雲あり：隠れることもある"], ["bad", "雲多い：隠れやすい"]]) {
-      const k = el("span"); k.append(el("i", "pk " + cls), document.createTextNode(text)); keyRow.append(k);
+    if (fr.verdict) {
+      const exp = el("div", "pathexp");
+      exp.append(el("b", null, `${h}時台：${fr.verdict.text}`));
+      exp.append(el("span", null, "黄色い線の上の丸は、ここから太陽を見上げた線が、低い雲・中くらいの雲・高い雲の高さを通る空の、雲の量の予報です。太陽が高いと近く（ほぼ真上）、低いと遠くの空になります。低い雲や中くらいの雲が多いと太陽は隠れやすく、高い雲は薄いので光は通りやすい。"));
+      const keyRow = el("span", "pathkey");
+      for (const [cls, text] of [["ok", "20%以下：少ない"], ["mid", "21〜59%：ところどころ"], ["bad", "60%以上：多い（隠れやすい）"], ["thin", "高い雲（薄い）"]]) {
+        const k = el("span"); k.append(el("i", "pk " + cls), document.createTextNode(text)); keyRow.append(k);
+      }
+      exp.append(keyRow);
+      legend.append(exp);
     }
-    exp.append(keyRow);
-    legend.append(exp);
   }
   MK.dot("lines", lat, lon, { radius: 7, fill: MAP_COLORS.place });
   drawGrid();
