@@ -376,6 +376,8 @@ details.mapcard > summary { cursor: pointer; font-weight: 700; display: flex; fl
 details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: var(--muted); }
 .mapbody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 8px; }
 .mapbar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.zoomer { flex: 1 1 12em; display: flex; align-items: center; gap: 8px; font-size: .78rem; color: var(--muted); min-width: 0; }
+.zoomer input { flex: 1; min-width: 0; accent-color: var(--accent); height: 28px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .seg button { border: 0; border-radius: 0; font-size: .8rem; padding: 4px 12px; background: transparent; }
 .seg button + button { border-left: 1px solid var(--line); }
@@ -501,7 +503,7 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
     <div class="mapbody">
       <div class="mapbar">
         <span class="seg" role="group" aria-label="地図の種類"><button type="button" data-base="std" aria-pressed="true">地図</button><button type="button" data-base="photo" aria-pressed="false">写真</button><button type="button" data-base="terrain" aria-pressed="false">地形</button></span>
-        <span class="seg" role="group" aria-label="見る範囲"><button type="button" data-view="near">近く</button><button type="button" data-view="area">周り</button><button type="button" data-view="path">遠くまで</button></span>
+        <label class="zoomer"><span>広く</span><input type="range" id="zoomRange" min="5" max="17" step="1" value="11" aria-label="地図の縮尺（左ほど広く、右ほど近く）"><span>近く</span></label>
       </div>
       <div id="map" class="map" aria-label="地図。押すとその地点を選べます"></div>
       <p class="note" id="mapNote" hidden>Google マップを読み込めなかったため、国土地理院の地図で表示しています。</p>
@@ -2056,6 +2058,7 @@ function googleKit(div) {
     onZoom(cb) { map.addListener("zoom_changed", cb); },
     setView(lat, lon, z) { map.setCenter({ lat, lng: lon }); map.setZoom(z); },
     getZoom() { return map.getZoom(); },
+    setZoom(z) { map.setZoom(z); },
     fit(pts) { const b = new g.LatLngBounds(); pts.forEach(([la, lo]) => b.extend({ lat: la, lng: lo })); map.fitBounds(b, 24); },
     resize() {},
     setBase(name) { map.setMapTypeId({ std: "roadmap", photo: "hybrid", terrain: "terrain" }[name] || "roadmap"); },
@@ -2107,6 +2110,7 @@ async function gsiKit(div) {
     onZoom(cb) { map.on("zoomend", cb); },
     setView(lat, lon, z) { map.setView([lat, lon], z); },
     getZoom() { return map.getZoom(); },
+    setZoom(z) { map.setZoom(z); },
     fit(pts) { map.fitBounds(L.latLngBounds(pts), { padding: [24, 24] }); },
     resize() { map.invalidateSize(); },
     setBase(name) { for (const [k, lay] of Object.entries(bases)) { if (k === name) { if (!map.hasLayer(lay)) lay.addTo(map); } else if (map.hasLayer(lay)) map.removeLayer(lay); } },
@@ -2132,7 +2136,7 @@ function ensureMap() {
   const finish = (kit) => {
     MK = kit;
     MK.onClick((lat, lon) => offerPick(lat, lon));
-    MK.onZoom(() => div.classList.toggle("far", MK.getZoom() < 10));
+    MK.onZoom(() => { div.classList.toggle("far", MK.getZoom() < 10); syncZoomRange(); });
     MK.setBase(store("mapBase") || "std");
     syncBaseButtons();
     $("mapNote").hidden = MK.kind === "google";
@@ -2193,19 +2197,6 @@ function moonRiseSet(iso, lat, lon) {
     prev = up;
   }
   return { rise, set };
-}
-function setMapView(kind) {
-  if (!MK || !STATE) return;
-  const { latitude: lat, longitude: lon } = STATE.place;
-  if (kind === "near") MK.setView(lat, lon, 15);
-  else if (kind === "area") MK.setView(lat, lon, 11);
-  else {
-    const pts = [[lat, lon]];
-    const f = selectedKey && sunFront(selectedKey, STATE.place);
-    if (f) f.layers.forEach((x) => pts.push(destPoint(lat, lon, f.az, Math.min(x.d, 60) + 3)));
-    else for (const az of [90, 270]) pts.push(destPoint(lat, lon, az, 30));
-    MK.fit(pts);
-  }
 }
 // 文字の印（中に span を1つ入れる）
 const mapLabel = (cls, ...parts) => { const d = el("div", cls); const s = el("span"); parts.forEach((p) => s.append(p)); d.append(s); return d; };
@@ -2334,7 +2325,9 @@ document.querySelectorAll("[data-base]").forEach((b) => b.addEventListener("clic
   store("mapBase", b.dataset.base); syncBaseButtons();
   if (MK) MK.setBase(b.dataset.base);
 }));
-document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => setMapView(b.dataset.view)));
+// 縮尺のスライダー：動かすと地図の縮尺が変わり、指で拡大・縮小するとスライダーも動く
+function syncZoomRange() { if (MK) $("zoomRange").value = String(Math.round(MK.getZoom())); }
+$("zoomRange").addEventListener("input", () => { if (MK) MK.setZoom(+$("zoomRange").value); });
 $("gridBtn").setAttribute("aria-pressed", String(gridOn));
 $("gridBtn").addEventListener("click", () => {
   gridOn = !gridOn;
