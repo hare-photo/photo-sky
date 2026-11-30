@@ -202,6 +202,8 @@ details.day[open] > summary { border-bottom: 1px solid var(--line); }
 .day-body > * { min-width: 0; }
 .sun { display: flex; flex-wrap: wrap; gap: 4px 14px; font-variant-numeric: tabular-nums; font-size: .9rem; }
 .sun b { color: var(--accent); font-weight: 700; }
+.sun .noon { color: var(--ink); }
+.sun .noon small { color: var(--muted); font-size: .78rem; }
 .section-title { font-size: .78rem; color: var(--muted); font-weight: 700; letter-spacing: .06em; margin: 0 0 6px; }
 .verdict { display: grid; gap: 8px; }
 .verdict p { margin: 0; }
@@ -394,6 +396,7 @@ footer a { color: inherit; }
     <span>雲・天気・気温・風：気象庁の数値予報（MSM・GSM）を Open-Meteo の気象庁専用窓口から取得（およそ10日先まで）。それより先は欧州中期予報センター（ECMWF）の予報で補い「参考」と表示。</span>
     <span>降水確率：気象庁の窓口では配信されていないため、欧州中期予報センター（ECMWF）の予報から。</span>
     <span>マジックアワー：ゴールデンアワー＝太陽が地平線の上6度〜下4度、ブルーアワー＝下4度〜下6度。星空の暗い時間＝太陽が地平線の下18度より低い時間。太陽と月の計算は SunCalc。山や建物の影は考えていません。</span>
+    <span>光の角度：太陽の高さ・光が来る方角・影の長さ（背丈の何倍か）は、太陽の位置から計算した事実の数字です。「斜光」「夕焼け」の言葉は、太陽の高さが6°以下の時間（ゴールデンアワー）だけに使います。正午の太陽の高さは、その場所の夏至・冬至の正午と並べて表示します。</span>
     <span>日照：その1時間（60分）のうち日が差す時間の予報（気象庁）。光の通り道：日の出・日の入りの方角へ20・50・100km先の下層の雲。地形の目安：標高データ（約90mごと、Open-Meteo）から、太陽が山の稜線を越える時刻を計算（建物や木は含まず、平地との差が5分以上のときだけ表示）。</span>
     <span>スポット検索：<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>（Nominatim）。市区町村の一覧：Geolonia 住所データ。</span>
     <span>お気に入りと最近見た場所は、この端末のこのブラウザの中だけに保存されます。</span>
@@ -434,18 +437,39 @@ function hourMemo(r, light) {
   if (st === "below") return { text: "太陽は地平線の下（直接の光なし）", judge: null };
   if (st === "night") return { text: "夜（直接の光なし）", judge: null };
   if (st === "shade") return { text: "山の陰（直接の光なし）", judge: null };
-  const base = hourMemoDay(r);
+  const base = hourMemoDay(r, light && light.geom);
   // 1時間の途中で日が差し始める・終わるときは、その時刻を添える
   if (light && light.from) base.text = `${light.from}から日が差す・` + base.text;
   if (light && light.until) base.text = `${light.until}まで日が差す・` + base.text;
   return base;
 }
-function hourMemoDay(r) {
+// 雲の様子は、ルール3・4の言葉から「早朝・夕方」「斜光」のような時間帯の決めつけを外したもの。
+// 斜光・夕焼けの言葉は、太陽が低い時間（ゴールデンアワー：高さ6°以下）だけに使う。
+const HOUR_CLOUD = ["雲が少なく直射光がくっきり", "雲間から光が差し込みやすい", "光が和らぎ色がしっとり", "影の出ない均一な光"];
+function hourMemoDay(r, g) {
   if (r.rain) return { text: CLOUD_BANDS[3].memo, judge: null };
+  const low = g && g.alt <= 6, evening = g && g.afternoon;
+  const geo = g ? `${g.dir}から・高さ${Math.round(g.alt)}°・影は背丈の${g.shadow}` : "";
   const j = layerJudge(r);
   if (j === "warn") return { text: "注意：" + LAYER_WARN.short, judge: j };
-  if (j === "good") return { text: "好条件：" + LAYER_GOOD.short, judge: j };
-  return { text: cloudBand(r.cloud).memo, judge: null };
+  if (j === "good") {
+    const t = low ? (evening ? "高い薄い雲で斜光・夕焼け向き" : "高い薄い雲で斜光向き") : "高い薄い雲が光を拡散";
+    return { text: "好条件：" + t + (geo ? "（" + geo + "）" : ""), judge: j };
+  }
+  const bi = CLOUD_BANDS.indexOf(cloudBand(r.cloud));
+  let t = HOUR_CLOUD[bi];
+  if (bi === 1 && low && evening) t += "・夕焼けの狙い目";
+  if (bi <= 1 && geo) t += "（" + geo + "）";
+  if (bi === 2 && g) t += `（光は${g.dir}から・高さ${Math.round(g.alt)}°）`;
+  return { text: t, judge: null };
+}
+// 光の角度：太陽の高さ・方角・影の長さ（背丈の何倍か）
+function lightGeom(d, lat, lon) {
+  const p = SunCalc.getPosition(d, lat, lon);
+  const alt = apparentAlt(p.altitude * DEG);
+  const ratio = 1 / Math.tan(Math.max(alt, 0.3) / DEG);
+  const shadow = ratio >= 10 ? "10倍以上" : `約${ratio.toFixed(1)}倍`;
+  return { alt, dir: compass((p.azimuth * DEG + 540) % 360), shadow, afternoon: p.azimuth > 0 };
 }
 
 const RAIN_CODES = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99];
@@ -799,7 +823,9 @@ function sunlight(key, place) {
     return { state: sunAlt(new Date(base + 1800000), lat, lon) > -18 ? "below" : "night" };
   }
   const t = (m) => fmtTime(new Date(base + m * 60000));
-  return { state: "day", from: first > 0 ? t(first) : null, until: last < 59 ? t(last + 1) : null };
+  // 光の角度は、日が当たっている時間の真ん中で計算する
+  const geom = lightGeom(new Date(base + Math.round((first + last) / 2) * 60000), lat, lon);
+  return { state: "day", from: first > 0 ? t(first) : null, until: last < 59 ? t(last + 1) : null, geom };
 }
 const signed = (n) => (n > 0 ? "+" : "−") + Math.abs(n) + "分";
 
@@ -1113,6 +1139,13 @@ function renderDayBody(a, map, place) {
   const s1 = el("span", null, "日の出 "); s1.append(el("b", null, fmtTime(a.st.sunrise)));
   const s2 = el("span", null, "日の入り "); s2.append(el("b", null, fmtTime(a.st.sunset)));
   sun.append(s1, s2);
+  // 季節で変わる真昼の光：その日の正午の太陽の高さと、同じ場所の夏至・冬至の正午の高さ
+  const noonAlt = Math.round(SunCalc.getPosition(a.st.solarNoon, place.latitude, place.longitude).altitude * DEG);
+  const sumAlt = Math.round(90 - Math.abs(place.latitude - 23.44)), winAlt = Math.round(90 - place.latitude - 23.44);
+  const nn = el("span", "noon", `正午の太陽の高さ ${noonAlt}°`);
+  nn.append(el("small", null, `（夏至 ${sumAlt}°・冬至 ${winAlt}°）`));
+  nn.title = `正午（${fmtTime(a.st.solarNoon)}）の影は背丈の約${(1 / Math.tan(noonAlt / DEG)).toFixed(1)}倍`;
+  sun.append(nn);
   if (a.row.isRef) sun.append(el("span", "ref", "参考：欧州の予報"));
   body.append(sun);
   const tr = a.terrain;
