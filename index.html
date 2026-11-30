@@ -376,7 +376,7 @@ details.mapcard > summary { cursor: pointer; font-weight: 700; display: flex; fl
 details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: var(--muted); }
 .mapbody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 8px; }
 .mapbar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
-.zoomer { flex: 1 1 12em; display: flex; align-items: center; gap: 8px; font-size: .78rem; color: var(--muted); min-width: 0; }
+.zoomer { flex: 1 1 12em; display: flex; align-items: center; gap: 8px; font-size: 1.1rem; font-weight: 700; color: var(--muted); min-width: 0; }
 .zoomer input { flex: 1; min-width: 0; accent-color: var(--accent); height: 28px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .seg button { border: 0; border-radius: 0; font-size: .8rem; padding: 4px 12px; background: transparent; }
@@ -503,7 +503,7 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
     <div class="mapbody">
       <div class="mapbar">
         <span class="seg" role="group" aria-label="地図の種類"><button type="button" data-base="std" aria-pressed="true">地図</button><button type="button" data-base="photo" aria-pressed="false">写真</button><button type="button" data-base="terrain" aria-pressed="false">地形</button></span>
-        <label class="zoomer"><span>広く</span><input type="range" id="zoomRange" min="5" max="17" step="1" value="11" aria-label="地図の縮尺（左ほど広く、右ほど近く）"><span>近く</span></label>
+        <label class="zoomer"><span aria-hidden="true">−</span><input type="range" id="zoomRange" min="5" max="17" step="1" value="11" aria-label="地図の縮尺（左ほど広く、右ほど近く）"><span aria-hidden="true">＋</span></label>
       </div>
       <div id="map" class="map" aria-label="地図。押すとその地点を選べます"></div>
       <p class="note" id="mapNote" hidden>Google マップを読み込めなかったため、国土地理院の地図で表示しています。</p>
