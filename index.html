@@ -155,6 +155,12 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .hero-wx { display: grid; }
 .hero-wx b { font-size: 1.1rem; }
 .hero-wx span { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.hero-tbox { display: grid; justify-items: end; gap: 4px; }
+.hero-hl { display: grid; justify-items: end; font-size: .8rem; line-height: 1.35; white-space: nowrap; }
+.hero-hl b { font-family: var(--font-display); font-size: .98rem; font-variant-numeric: tabular-nums; }
+.hero-hl .hi b { color: var(--warn); }
+.hero-hl .lo b { color: var(--rain); }
+.hero-hl small { color: var(--muted); font-size: .7rem; margin-left: 2px; }
 .hero-temp { font-family: var(--font-display); font-size: 2.4rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
 .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px; align-items: start; }
 @media (max-width: 480px) { .hero-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -576,13 +582,13 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
 // ================================================================
 // 3. 全雲量の判断基準（すき間の数値は次の段の下限の手前まで前の段に含める）
 const CLOUD_BANDS = [
-  { limit: 30,  memo: "強い斜光・長い影がくっきり",
+  { limit: 30,  name: "快晴", memo: "強い斜光・長い影がくっきり",
     sentence: "遮るものがなく、早朝・夕方に強い斜光と長い影がくっきり出るコンディションです" },
-  { limit: 70,  memo: "雲間の光・夕焼けの狙い目",
+  { limit: 70,  name: "適度な雲", memo: "雲間の光・夕焼けの狙い目",
     sentence: "雲の切れ間からドラマチックな光が差し込みやすく、夕焼けのグラデーションが最も期待できる状態です" },
-  { limit: 90,  memo: "光が和らぎ色がしっとり",
+  { limit: 90,  name: "薄曇り", memo: "光が和らぎ色がしっとり",
     sentence: "直射日光が和らぎ、街並みや花の色がしっとり柔らかく写る状態です" },
-  { limit: 101, memo: "影の出ない均一な光",
+  { limit: 101, name: "厚い曇り", memo: "影の出ない均一な光",
     sentence: "影が出ない均一な光。純喫茶などの窓際撮影や、雨上がりの路地スナップ向きです" },
 ];
 const cloudBand = (p) => CLOUD_BANDS.find((b) => p < b.limit) || CLOUD_BANDS[3];
@@ -1272,13 +1278,14 @@ function analyzeDay(map, date, place, extra = {}) {
   for (let x = evStart; x <= ssH; x++) if (byHour[x]) evening.push(byHour[x]);
   for (let x = srH; x <= ssH; x++) if (byHour[x]) dayRows.push(byHour[x]);
 
-  let kind = "band", summary;
+  let kind = "band", summary, bandName = null;
   if (!all.length) { kind = "none"; summary = "この日の予報はまだありません。"; }
   else if (evening.length && evening.filter((r) => r.rain).length > evening.length / 2) {
     kind = "rain"; summary = "夕方は雨の予報。" + CLOUD_BANDS[3].sentence;
   } else if (evening.length) {
     const avg = (k) => Math.round(evening.reduce((s, r) => s + r[k], 0) / evening.length);
     summary = `夕方にかけて雲量${avg("cloud")}%前後。` + cloudBand(avg("cloud")).sentence;
+    bandName = cloudBand(avg("cloud")).name;
     const js = evening.map(layerJudge);
     if (js.includes("good")) { kind = "good"; summary += "。さらに" + LAYER_GOOD.long + "条件です"; }
     else if (js.includes("warn")) { kind = "warn"; summary += "。ただし" + LAYER_WARN.long + "ので注意"; }
@@ -1315,7 +1322,7 @@ function analyzeDay(map, date, place, extra = {}) {
   };
   const terrain = terrainSun(date, place, extra.terrain);
   const star = starNight(date, place, map);
-  return { date, st, srH, ssH, byHour, kind, summary, slots, magic, night, darkRows, row, terrain, star, terrainFailed: !extra.terrain };
+  return { date, st, srH, ssH, byHour, kind, bandName, summary, slots, magic, night, darkRows, row, terrain, star, terrainFailed: !extra.terrain };
 }
 
 // ================================================================
@@ -1328,7 +1335,9 @@ const el = (tag, cls, text) => {
   if (text != null) e.textContent = text;
   return e;
 };
-const PILL = { good: ["好条件", "good"], warn: ["注意", "warn"], rain: ["雨", "rain"], band: ["光の読み", ""], none: ["予報なし", ""] };
+const PILL = { good: ["好条件", "good"], warn: ["注意", "warn"], rain: ["雨", "rain"], band: ["", ""], none: ["予報なし", ""] };
+// 日ごとの札：好条件・注意・雨に当たらない日は、夕方の雲の量の段階（ルール3の呼び名）を出す
+const pillOf = (a) => (a.kind === "band" ? [a.bandName || "—", "band"] : PILL[a.kind]);
 const mix = (token, pct, base = "--cell-empty") => `color-mix(in srgb, var(${token}) ${Math.round(pct)}%, var(${base}))`;
 const popText = (v) => v == null ? "—" : v + "%";
 
@@ -1407,6 +1416,12 @@ function magicBar(date, place, selKey) {
   return wrap;
 }
 
+// その日（0時〜23時）の最高・最低気温。予報が半日分もないときは出さない
+function dayTemps(map, iso) {
+  const ts = [];
+  for (let h = 0; h < 24; h++) { const r = map[keyOfHour(iso, h)]; if (r && r.temp != null) ts.push(r.temp); }
+  return ts.length >= 12 ? { max: Math.round(Math.max(...ts)), min: Math.round(Math.min(...ts)) } : null;
+}
 function renderHero(key) {
   const { place, map } = STATE;
   const hero = $("hero"); hero.textContent = "";
@@ -1432,7 +1447,23 @@ function renderHero(key) {
   const nm = el("b", null, wxName);
   if (r.src === "ec") { nm.append(document.createTextNode(" ")); nm.append(el("span", "ref", "参考")); }
   wx.append(nm, el("span", null, `体感${Math.round(r.feel)}℃`));
-  main.append(glyph(glyphKind(r, night), wxName), wx, el("div", "hero-temp", `${Math.round(r.temp)}°`));
+  // 右側：いまの気温と、その日の最高・最低（前日比）
+  const tbox = el("div", "hero-tbox");
+  tbox.append(el("div", "hero-temp", `${Math.round(r.temp)}°`));
+  const today = dayTemps(map, date), prev = dayTemps(map, addDays(date, -1));
+  if (today) {
+    const diff = (a, b) => { if (b == null) return null; const d = a - b; return d > 0 ? `+${d}` : d < 0 ? `−${-d}` : "±0"; };
+    const hl = el("div", "hero-hl");
+    for (const [cls, label, v, pv] of [["hi", "最高", today.max, prev && prev.max], ["lo", "最低", today.min, prev && prev.min]]) {
+      const line = el("span", cls);
+      line.append(document.createTextNode(`${label} `), el("b", null, `${v}°`));
+      const d = diff(v, pv);
+      if (d != null) line.append(el("small", null, `（前日比${d}）`));
+      hl.append(line);
+    }
+    tbox.append(hl);
+  }
+  main.append(glyph(glyphKind(r, night), wxName), wx, tbox);
   hero.append(main);
 
   // 数字のます目：雲・降水・風・日照
@@ -1648,7 +1679,7 @@ function renderDayBody(a, map, place) {
   }
 
   const v = el("div", "verdict");
-  const [pt, pc] = PILL[a.kind];
+  const [pt, pc] = pillOf(a);
   v.append(el("span", "pill " + pc, pt), el("p", null, a.summary));
   body.append(v);
 
@@ -1717,7 +1748,7 @@ function renderDay(a, map, place, open) {
   const tp = el("span", "dr-temp");
   if (a.row.max != null) { tp.append(document.createTextNode(a.row.max + "° ")); tp.append(el("span", "lo", a.row.min + "°")); }
   sum.append(tp);
-  const [pt, pc] = PILL[a.kind];
+  const [pt, pc] = pillOf(a);
   sum.append(el("span", "pill dr-pill " + pc, pt));
   const op = el("span", "dr-open");
   op.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';  // このページで決めた矢印の絵だけ
@@ -1898,7 +1929,7 @@ async function showPlace(place, opts = {}) {
     const tk = keyOf(place);
     GLOW = null;
     const [map, sky, raw, glow] = await Promise.all([
-      fetchAll(place.latitude, place.longitude, start, addDays(end, 1)),
+      fetchAll(place.latitude, place.longitude, addDays(start, -1), addDays(end, 1)),   // 前日比のため1日前から
       fetchSky(place, start, end).catch(() => null),
       (TERRAIN_CACHE[tk] ? Promise.resolve(TERRAIN_CACHE[tk]) : fetchTerrain(place)).catch(() => null),
       fetchGlow(place).catch(() => null),

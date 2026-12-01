@@ -1,6 +1,6 @@
 // 撮影空模様：アプリとして開いたときの下準備（画面の部品を端末に覚えさせる）
 // 天気の予報や地名検索は毎回インターネットから最新を取りに行き、ここでは覚えません。
-const VERSION = "v20";
+const VERSION = "v21";
 const SHELL = ["./", "index.html", "areas.json", "suncalc.js", "star.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
