@@ -242,6 +242,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .hitem .d.gold { background: var(--sky-gold); color: #4a2a05; }
 .hitem .d.blue { background: var(--sky-blue); color: #fff; }
 .hitem .d.star { background: var(--sky-night); color: #f3e6a3; }
+.goday { justify-self: start; display: inline-flex; gap: 6px; align-items: center; font-size: .82rem; padding: 5px 12px; border-radius: 999px; border-color: var(--accent); color: var(--accent); font-weight: 700; background: var(--surface); }
+.goday span { font-size: 1rem; line-height: 1; }
 .sunny { display: block; width: 100%; text-align: left; font-size: .84rem; padding: 8px 10px; border-radius: 10px; border-color: var(--good); background: var(--good-soft); color: var(--ink); }
 .sunny b { color: var(--good); margin-right: 4px; }
 .hitem .temp { font-weight: 700; font-size: .92rem; }
@@ -1417,9 +1419,14 @@ function cloudFlow(r) {
   return { v, kmh: Math.round(v * 3.6), dir, cls, word: { slow: "ゆっくり", normal: "ふつう", fast: "速い" }[cls] };
 }
 // 太陽の見え方 ＋ 雲の流れ
-function sunOutlook(front, flow) {
+function sunOutlook(front, flow, r) {
   if (!front || !front.verdict) return null;
-  const c = front.verdict.cls, f = flow ? flow.cls : "normal";
+  // その場所が雨・曇り（全雲量90%以上）のときは、太陽の方向の空より先にそれを伝える
+  if (r && r.rain) return { cls: "bad", text: "雨の予報で、太陽はほぼ見えない" };
+  if (r && r.cloud >= 90) return { cls: "bad", text: flow && flow.cls === "fast" ? "空一面の雲で、太陽は隠れやすい。流れが速いので、切れ間から差すことも" : "空一面の雲で、太陽は隠れやすい" };
+  let c = front.verdict.cls;
+  if (r && r.cloud >= 70 && c === "ok") c = "mid";   // 薄曇り（70〜89%）なら「見えやすい」とは言わない
+  const f = flow ? flow.cls : "normal";
   if (c === "ok") return { cls: "ok", text: f === "fast" ? "太陽は見えやすい。雲の流れが速いので、急に雲が来ることも" : front.verdict.text };
   if (c === "mid") return { cls: "mid", text: f === "fast" ? "雲の流れが速く、太陽は出たり隠れたりしそう" : f === "slow" ? "雲の流れがゆっくりで、一度隠れるとしばらく出にくそう" : "太陽はときどき雲に隠れそう" };
   return { cls: "bad", text: f === "fast" ? "太陽は雲に隠れやすい。流れが速いので、切れ間から差すことも" : f === "slow" ? "太陽は雲に隠れやすく、流れもゆっくりで隠れたままになりやすい" : "太陽は雲に隠れやすい" };
@@ -1546,7 +1553,7 @@ function renderHero(key) {
 
   // 太陽は見える？ と 雲の流れ
   const flow = cloudFlow(r);
-  const out = sunOutlook(sunFront(key, place), flow);
+  const out = sunOutlook(sunFront(key, place), flow, r);
   const star = sunAlt(t, place.latitude, place.longitude) <= -12 ? starAt(key, place, map) : null;
   if (out || flow || star) {
     const sb = el("div", "sunbox");
@@ -1735,6 +1742,11 @@ const DAY_TABS = [["slots", "時間帯"], ["stars", "星空"], ["timeline", "タ
 // 太陽の方向の空の雲（低い・中くらい・高い）を3つのます目で
 function renderDayBody(a, map, place) {
   const body = el("div", "day-body");
+  // この日を上の大きなカードで見る（押したときだけ上へ動く。開いただけでは動かない）
+  const go = el("button", "goday"); go.type = "button";
+  go.append(el("span", null, "↑"), document.createTextNode(` ${shortDay(a.date)}を上の大きなカードで見る`));
+  go.addEventListener("click", () => goToDate(a.date));
+  body.append(go);
   const sun = el("div", "sun");
   const s1 = el("span", null, "日の出 "); s1.append(el("b", null, fmtTime(a.st.sunrise)));
   const s2 = el("span", null, "日の入り "); s2.append(el("b", null, fmtTime(a.st.sunset)));
@@ -1795,7 +1807,7 @@ function renderDayBody(a, map, place) {
       const mid = el("span", "sr-mid");
       mid.append(el("span", "sr-wx", `${weatherName(s.r.code, s.r.cloud)}・${Math.round(s.r.temp)}℃（体感${Math.round(s.r.feel)}℃）・風${s.r.wind.toFixed(1)}m（${windWord(s.r.wind)}）・降水${popText(s.r.pop)}`));
       mid.append(el("span", "sr-memo", s.text));
-      const so = sunOutlook(sunFront(keyOfHour(a.date, s.hour), place), cloudFlow(s.r));
+      const so = sunOutlook(sunFront(keyOfHour(a.date, s.hour), place), cloudFlow(s.r), s.r);
       if (so) mid.append(el("span", "sr-sun " + so.cls, so.text));
       const right = el("span", "sr-right");
       right.append(el("b", null, s.r.cloud + "%"));
@@ -1836,7 +1848,7 @@ function goToDate(date) {
   // なめらかに上へ動かす。途中で止まったときは、少し後でその位置へ直接動かす
   const heroTop = () => $("hero").getBoundingClientRect().top + window.scrollY - 8;
   setTimeout(() => window.scrollTo({ top: heroTop(), behavior: "smooth" }), 50);
-  setTimeout(() => { if (Math.abs($("hero").getBoundingClientRect().top - 8) > 40) window.scrollTo(0, heroTop()); }, 900);
+  for (const ms of [800, 1500]) setTimeout(() => { if (Math.abs($("hero").getBoundingClientRect().top - 8) > 4) window.scrollTo(0, heroTop()); }, ms);
 }
 function renderDay(a, map, place, open) {
   const det = el("details", "day");
@@ -1864,14 +1876,8 @@ function renderDay(a, map, place, open) {
   // 中身は開いたときに作る（2週間ぶんでも軽く動くように）
   let built = false;
   const build = () => { if (built) return; built = true; det.append(renderDayBody(a, map, place)); };
-  det.addEventListener("toggle", () => {
-    if (!det.open) return;
-    build();
-    // 押して開いたときだけ：上の大きなカードと時間の横並びをその日にして、上まで戻る
-    if (det._auto) { det._auto = false; return; }
-    goToDate(a.date);
-  });
-  if (open) { det._auto = true; det.open = true; build(); }
+  det.addEventListener("toggle", () => { if (det.open) build(); });
+  if (open) { det.open = true; build(); }
   return det;
 }
 
