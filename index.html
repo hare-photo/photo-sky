@@ -234,7 +234,12 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .hitem { flex: none; width: 58px; border: 1px solid transparent; border-radius: 12px; padding: 6px 2px 6px; display: grid; justify-items: center; gap: 2px; background: transparent; scroll-snap-align: start; font-variant-numeric: tabular-nums; }
 .hitem[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 .hitem .t { font-size: .72rem; color: var(--muted); }
-.hitem .d { font-size: .62rem; color: var(--accent); font-weight: 700; height: 1em; line-height: 1; }
+.hitem .d { font-size: .58rem; font-weight: 700; height: 1.5em; line-height: 1.5em; padding: 0 4px; border-radius: 999px; white-space: nowrap; color: var(--accent); }
+.hitem .d.gold { background: var(--sky-gold); color: #4a2a05; }
+.hitem .d.blue { background: var(--sky-blue); color: #fff; }
+.hitem .d.star { background: var(--sky-night); color: #f3e6a3; }
+.sunny { display: block; width: 100%; text-align: left; font-size: .84rem; padding: 8px 10px; border-radius: 10px; border-color: var(--good); background: var(--good-soft); color: var(--ink); }
+.sunny b { color: var(--good); margin-right: 4px; }
 .hitem .temp { font-weight: 700; font-size: .92rem; }
 .hitem .c { font-size: .72rem; }
 .hitem .p { font-size: .7rem; color: var(--rain); }
@@ -1504,6 +1509,20 @@ function renderHero(key) {
     hero.append(sb);
   }
 
+  // 曇り・雨のとき：近くで晴れそうな場所
+  if (r.rain || r.cloud >= 70) {
+    const sn = sunnyNearby(key);
+    if (sn) {
+      const near = nearestArea(sn.p[0], sn.p[1]);
+      const bearing = (Math.atan2((sn.p[1] - place.longitude) * Math.cos(place.latitude / DEG), sn.p[0] - place.latitude) * DEG + 360) % 360;
+      const b = el("button", "sunny"); b.type = "button";
+      b.append(el("b", null, "近くで晴れそうな場所"), document.createTextNode(` ${compass(bearing)}へ約${Math.round(sn.km / 5) * 5}km${near ? `（${cityLabel(near.name)}付近）` : ""}・雲${sn.r.c}%`));
+      b.title = "押すと、その場所の予報に切り替えます";
+      b.addEventListener("click", () => pickPoint(sn.p[0], sn.p[1]));
+      hero.append(b);
+    }
+  }
+
   // 日の出・日の入りとマジックアワー
   const st = sunTimes(date, place.latitude, place.longitude);
   const sun = el("div", "hero-sun");
@@ -1532,7 +1551,9 @@ function renderHours(firstKey) {
     b.setAttribute("aria-pressed", "false");
     const h = +k.slice(11, 13);
     const sa = alt < -12 ? starAt(k, place, map) : null, mw = sa && isMilky(sa);
-    b.append(el("span", "d", h === 0 ? shortDay(k.slice(0, 10)) : (phase === "ゴールデンアワー" ? "金" : phase === "ブルーアワー" ? "青" : mw ? "★" : "")));
+    // 上の小さな札：日付の変わり目／ゴールデンアワー／ブルーアワー／天の川ベストタイム
+    const tag = h === 0 ? [shortDay(k.slice(0, 10)), "day"] : phase === "ゴールデンアワー" ? ["ゴールデン", "gold"] : phase === "ブルーアワー" ? ["ブルー", "blue"] : mw ? ["★天の川", "star"] : ["", ""];
+    b.append(el("span", "d " + tag[1], tag[0]));
     b.append(el("span", "t", h + "時"));
     b.append(glyph(glyphKind(r, alt < -4), weatherName(r.code, r.cloud)));
     b.append(el("span", "temp", Math.round(r.temp) + "°"));
@@ -1974,6 +1995,9 @@ function renderResults(keepKey) {
   const box = $("days"); box.textContent = "";
   days.forEach((a, i) => box.append(renderDay(a, map, place, keepKey ? openDates.has(a.date) : (mode === "two" || mode === "pick" ? i === 0 : false))));
   $("listHead").hidden = false;
+  // 周りの雲は後から取り、届いたら「近くの晴れそうな場所」を出すため大きなカードを描き直す
+  const myPlace = keyOf(place);
+  ensureGrid().then((g) => { if (g && LOADED && keyOf(LOADED.place) === myPlace && selectedKey) renderHero(selectedKey); });
 }
 $("eye").addEventListener("change", () => {
   EYE = +$("eye").value;
@@ -2074,7 +2098,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 const GMAPS_KEY = "AIzaSyAOwCozJpHlgMcACg0dLP476qEll5rTOvg";  // 看板猫ページと同じ鍵（hare-photo.github.io だけで使える制限つき）
 let MK = null, mapLoading = null, mapPlaceKey = null;
 let gridOn = store("mapCloud") !== false, GRID = null, gridLoading = false;
-const GRID_N = 5, GRID_KM = 15;
+const GRID_N = 7, GRID_KM = 15;   // 15kmごと・縦横7地点（まわり約45km）
 const MAP_COLORS = { rise: "#e07b1f", set: "#c2412b", now: "#f2b100", moon: "#4f79c4", place: "#b8621b" };
 const loadScript = (src) => new Promise((ok, ng) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = ng; document.head.append(s); });
 
@@ -2315,18 +2339,43 @@ async function fetchGrid(place, start, end) {
     return m;
   }) };
 }
+// 周りの雲の予報を1回だけ取る（地図の色と「近くの晴れそうな場所」で共用）
+let gridPromise = null, gridPromiseKey = null;
+function ensureGrid() {
+  if (!LOADED) return Promise.resolve(null);
+  const want = `${keyOf(LOADED.place)}:${LOADED.start}:${addDays(LOADED.end, 1)}`;
+  if (GRID && GRID.key === want) return Promise.resolve(GRID);
+  if (gridPromise && gridPromiseKey === want) return gridPromise;
+  gridPromiseKey = want;
+  gridPromise = fetchGrid(LOADED.place, LOADED.start, addDays(LOADED.end, 1))
+    .then((g) => { g.key = want; if (gridPromiseKey === want) GRID = g; return g; })
+    .catch(() => null);
+  return gridPromise;
+}
+// 曇りや雨のとき、まわりで晴れそうな場所を近い順に探す（その時間の予報）
+function sunnyNearby(key) {
+  if (!GRID || !LOADED || !GRID.key.startsWith(keyOf(LOADED.place) + ":")) return null;
+  const { latitude: lat, longitude: lon } = LOADED.place;
+  const cands = [];
+  GRID.pts.forEach((p, i) => {
+    const r = GRID.maps[i][key];
+    if (!r) return;
+    const km = Math.hypot((p[0] - lat) * 111.32, (p[1] - lon) * 111.32 * Math.cos(lat / DEG));
+    if (km < 5) return;
+    const rain = RAIN_CODES.includes(r.code) || SNOW_CODES.includes(r.code);
+    cands.push({ p, r, km, rain });
+  });
+  const pick = (f) => cands.filter(f).sort((a, b) => a.km - b.km)[0];
+  return pick((c) => !c.rain && c.r.c < 30) || null;
+}
 async function drawGrid() {
   if (!MK) return;
   MK.clear("grid");
   if (!gridOn || !LOADED) return;
   const want = `${keyOf(LOADED.place)}:${LOADED.start}:${addDays(LOADED.end, 1)}`;
   if (!GRID || GRID.key !== want) {
-    if (gridLoading) return;
-    gridLoading = true; setStatus("周りの雲の予報を取得しています…");
-    try { GRID = await fetchGrid(LOADED.place, LOADED.start, addDays(LOADED.end, 1)); setStatus(""); }
-    catch (e) { setStatus("周りの雲の予報を取得できませんでした。少し時間をおいてお試しください。", true); gridOn = false; $("gridBtn").setAttribute("aria-pressed", "false"); }
-    gridLoading = false;
-    if (GRID && GRID.key === want) drawGrid();
+    const g = await ensureGrid();
+    if (g && g.key === want) drawGrid();
     return;
   }
   const lat0 = LOADED.place.latitude, dLat = GRID_KM / 2 / 111.32, dLon = GRID_KM / 2 / (111.32 * Math.cos(lat0 / DEG));
