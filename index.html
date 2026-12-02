@@ -1819,6 +1819,25 @@ function renderDayBody(a, map, place) {
   return body;
 }
 
+// 日ごとの行を開いたとき：上の大きなカードと時間の横並びをその日に切り替え、そこまで動かす
+function goToDate(date) {
+  if (!STATE) return;
+  const today = tokyoToday();
+  // 今日なら「いま」、ほかの日は、いま選んでいる時刻と同じ時刻（なければ12時）
+  const hh = selectedKey ? +selectedKey.slice(11, 13) : 12;
+  let key = date === today ? jstHourKey(new Date()) : keyOfHour(date, hh);
+  if (date === today && STEP !== 60) key = keyAt(new Date());
+  const want = toStepKey(key);
+  if (!document.querySelector(`#hscroll .hitem[data-key="${want}"]`)) renderHours(date === today ? jstHourKey(new Date()) : keyOfHour(date, 4));
+  selectHour(key, false);
+  // 横並びは選んだ時間が見える位置に（縦の動きと重ならないよう、横だけ直接動かす）
+  const sc = $("hscroll"), on = sc.querySelector('.hitem[aria-pressed="true"]');
+  if (on) sc.scrollLeft = on.offsetLeft - sc.clientWidth / 2 + on.offsetWidth / 2;
+  // なめらかに上へ動かす。途中で止まったときは、少し後でその位置へ直接動かす
+  const heroTop = () => $("hero").getBoundingClientRect().top + window.scrollY - 8;
+  setTimeout(() => window.scrollTo({ top: heroTop(), behavior: "smooth" }), 50);
+  setTimeout(() => { if (Math.abs($("hero").getBoundingClientRect().top - 8) > 40) window.scrollTo(0, heroTop()); }, 900);
+}
 function renderDay(a, map, place, open) {
   const det = el("details", "day");
   det.dataset.date = a.date;
@@ -1845,8 +1864,14 @@ function renderDay(a, map, place, open) {
   // 中身は開いたときに作る（2週間ぶんでも軽く動くように）
   let built = false;
   const build = () => { if (built) return; built = true; det.append(renderDayBody(a, map, place)); };
-  det.addEventListener("toggle", () => { if (det.open) build(); });
-  if (open) { det.open = true; build(); }
+  det.addEventListener("toggle", () => {
+    if (!det.open) return;
+    build();
+    // 押して開いたときだけ：上の大きなカードと時間の横並びをその日にして、上まで戻る
+    if (det._auto) { det._auto = false; return; }
+    goToDate(a.date);
+  });
+  if (open) { det._auto = true; det.open = true; build(); }
   return det;
 }
 
