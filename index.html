@@ -199,6 +199,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .star-h b { font-size: .92rem; }
 .star-h i { position: absolute; top: -4px; right: 2px; font-style: normal; font-size: .7rem; color: #f3c94a; }
 .star-warn { font-size: .8rem; color: var(--warn); }
+.star-milky { display: grid; gap: 2px; font-size: .82rem; padding: 6px 10px; border-radius: 10px; background: var(--bg); }
+.star-milky span, .star-dir { font-size: .78rem; color: var(--muted); }
 .lp-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: .8rem; color: var(--muted); }
 .lp-row select { width: 100%; font-size: 16px; padding: 6px 10px; }
 .star-warn b { margin-right: 2px; }
@@ -576,7 +578,7 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
     <span>降水確率：気象庁の窓口では配信されていないため、欧州中期予報センター（ECMWF）の予報から。</span>
     <span>マジックアワー：ゴールデンアワー＝太陽が地平線の上6度〜下4度、ブルーアワー＝下4度〜下6度。雲の流れ：雲がある高さ（約1.5km、中くらいの雲が多いときは約3km）の風の速さ（気象庁）。時速18km未満＝ゆっくり、54km以上＝速い。地図の雲の色：高い雲だけ＝薄い雲、低い雲か中くらいの雲が30%以上＝やや厚い、60%以上＝厚い。太陽と月の計算は SunCalc。山の影は「地形の目安」で計算し、建物の影は考えていません。</span>
     <span>光の角度：太陽の高さ・光が来る方角・影の長さ（背丈の何倍か）は、太陽の位置から計算した事実の数字です。「斜光」「夕焼け」の言葉は、太陽の高さが6°以下の時間（ゴールデンアワー）だけに使います。正午の太陽の高さは、その場所の夏至・冬至の正午と並べて表示します。</span>
-    <span>星空：太陽高度が−18度より高い・全雲量30%超・降水確率10%超・月（地平線より上で照度30%超）のどれかに当たる時間は「撮影不向き」（20点以下）。街明かりが「街なか」の場所は最高55点・「町・郊外」は最高80点とし、「街なか」では天の川ベストタイムを出さない。それ以外は、月明かり・雲（上層雲を含む）各25、大気の透明度（視程・湿度）・街明かり各15、空の暗さ・風（上空300hPaの風を含む）・結露（気温と露点の差）各10の割合で100点満点に（取れない項目は除いて配分し直す）。街明かりは NASA の夜の衛星写真（Black Marble 2016、NASA GIBS）からまわり100kmの明かりを近いほど重く数えて「街なか・町・郊外・田舎・山奥・離島」の4段階に推定（手で選び直せます）。天の川ベストタイム＝太陽−18度以下・月が沈んでいるか照度10%以下・全雲量15%以下が続く時間。</span>
+    <span>星空：太陽高度が−18度より高い・全雲量30%超・降水確率10%超・月（地平線より上で照度30%超）のどれかに当たる時間は「撮影不向き」（20点以下）。街明かりが「街なか」の場所は最高55点・「町・郊外」は最高80点とし、「街なか」では天の川ベストタイムを出さない。それ以外は、月明かり・雲（上層雲を含む）各25、大気の透明度（視程・湿度）・街明かり各15、空の暗さ・風（上空300hPaの風を含む）・結露（気温と露点の差）各10の割合で100点満点に（取れない項目は除いて配分し直す）。街明かりは NASA の夜の衛星写真（Black Marble 2016、NASA GIBS）からまわり100kmの明かりを近いほど重く数えて「街なか・町・郊外・田舎・山奥・離島」の4段階に推定（手で選び直せます）。星空ベストタイム＝撮影不向きに当たらず60点以上の時間。天の川の方角は、銀河の中心（いて座の方向）と天の川の帯の位置を時刻ごとに計算。天の川の見やすい時間＝太陽−18度以下・月が沈んでいるか照度10%以下・全雲量15%以下が続く時間。</span>
     <span>日照：その1時間（60分）のうち日が差す時間の予報（気象庁）。地形の目安：国土地理院の標高データ（近くは約10mごと、立っている地点は分かる所では約5mごと）から、全方位32km先までの山の稜線を調べ、太陽が稜線を越える時刻を計算。「見る高さ」を選ぶと、その高さから見た稜線で計算し直します（建物や木は含まず、平地との差が5分以上のときだけ表示）。</span>
     <span>地図：Google マップ（読み込めないときは<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>の地図）。太陽は見える？：その時間の太陽を見上げた線が、低い雲（約1km）・中くらいの雲（約4km）・高い雲（約8km）の高さを通る空の場所を計算し（地球の丸みも入れる）、そこの雲の予報（気象庁、8・25・60km先と真上）で判定。低い雲か中くらいの雲が60%以上で「隠れやすい」、低い雲20%以下かつ中くらいの雲30%未満で「見えやすい」。60kmより遠くを通るときは60km先の予報で代用。周りの雲：選んだ場所を中心に15kmごと・縦横5地点の、気象庁の予報。</span>
     <span>スポット検索：<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>（Nominatim）。市区町村の一覧：Geolonia 住所データ。</span>
@@ -586,7 +588,7 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
 </div>
 
 <script src="suncalc.js"></script>
-<script src="star.js"></script>
+<script src="star.js?v=2"></script><!-- star.js を変えたら v の数字を上げる（古い写しを使わせないため） -->
 <script>
 "use strict";
 // ================================================================
@@ -1219,6 +1221,8 @@ function starNight(date, place, map) {
   const best = night.reduce((a, b) => (b.score > a.score ? b : a));
   // 天の川ベストタイムは、足切り（撮影不向き）に当たらない時間に限る
   const milky = StarScore.runs(samples, isMilky, step);
+  // 星空ベストタイム：撮影不向きでなく、60点（まずまず）以上が続く時間（天の川に限らない）
+  const good = StarScore.runs(samples, isStarGood, step);
   // 天の川ベストタイムがないときの、いちばん多い理由
   const dark = samples.filter((s) => s.ng.length && !s.ng.every((g) => g === "sky"));
   const count = {};
@@ -1232,9 +1236,20 @@ function starNight(date, place, map) {
     if (sunAlt(keyToDate(k), place.latitude, place.longitude) > -6) continue;
     const a = starAt(k, place, map); if (a) hours.push(a);
   }
-  return { best, milky, mainNg, warns, hours };
+  return { best, milky, good, mainNg, warns, hours };
 }
 // 天の川ベストタイム：足切りに当たらず、街なかでない時間
+const STAR_GOOD = 60;
+const isStarGood = (s) => !s.ng.length && s.score >= STAR_GOOD;
+// 天の川の方角（その時刻）：帯が横切る向き・いちばん高い所・明るい中心部（いて座の方向）
+function milkyText(t, place) {
+  const m = StarScore.milkyWay(t, place.latitude, place.longitude);
+  const parts = [];
+  if (m.ends.length === 2) parts.push(`${compass(m.ends[0])}〜${compass(m.ends[1])}の方向に空を横切る`);
+  if (m.top.alt > 0) parts.push(`いちばん高い所は${compass(m.top.az)}・高さ${Math.round(m.top.alt)}°`);
+  parts.push(m.center.alt > 0 ? `明るい中心部（いて座の方向）は${compass(m.center.az)}・高さ${Math.round(m.center.alt)}°` : "明るい中心部（いて座の方向）は地平線の下で、見えるのは淡い部分");
+  return { text: parts.join("。"), m };
+}
 const isMilky = (s) => s.flags.milkyWay && !s.ng.length && !(LIGHT_NOW && LIGHT_NOW.id === "city");
 const fmtRun = (r) => `${fmtTime(r.start)}–${fmtTime(r.end)}`;
 function renderStarPanel(a, place) {
@@ -1249,14 +1264,18 @@ function renderStarPanel(a, place) {
   head.append(sc, ht);
   p.append(head);
   // 天の川ベストタイム
-  const mw = el("div", "star-mw" + (sn.milky.length ? " on" : ""));
-  mw.append(el("b", null, "★ 天の川ベストタイム "));
-  if (sn.milky.length) mw.append(document.createTextNode(sn.milky.map(fmtRun).join("、")));
-  else {
-    const why = LIGHT_NOW && LIGHT_NOW.id === "city" ? "街明かり" : sn.mainNg ? NG_TEXT[sn.mainNg] : "";
-    mw.append(document.createTextNode("なし" + (why ? `（主な理由：${why}）` : "")));
-  }
+  const mw = el("div", "star-mw" + (sn.good.length ? " on" : ""));
+  mw.append(el("b", null, "★ 星空ベストタイム "));
+  if (sn.good.length) mw.append(document.createTextNode(sn.good.map(fmtRun).join("、")));
+  else mw.append(document.createTextNode("なし" + (sn.mainNg ? `（主な理由：${NG_TEXT[sn.mainNg]}）` : "")));
   p.append(mw);
+  // 天の川（時間と方角）
+  const mk = el("div", "star-milky");
+  const mwTime = sn.milky.length ? sn.milky[0].start : (sn.good.length ? sn.good[0].start : sn.best.t);
+  const why = LIGHT_NOW && LIGHT_NOW.id === "city" ? "街明かり" : sn.mainNg ? NG_TEXT[sn.mainNg] : "";
+  mk.append(el("b", null, "天の川 "), document.createTextNode(sn.milky.length ? `見やすい時間 ${sn.milky.map(fmtRun).join("、")}` : `見やすい時間なし${why ? `（${why}）` : ""}`));
+  mk.append(el("span", null, `${fmtTime(mwTime)}ごろの方角：${milkyText(mwTime, place).text}`));
+  p.append(mk);
   // 時間ごとの点
   const sc2 = el("div", "tl-scroll");
   const row = el("div", "star-hours");
@@ -1264,7 +1283,7 @@ function renderStarPanel(a, place) {
     const [, c] = STAR_WORD(h.score);
     const b = el("button", "star-h " + c); b.type = "button";
     b.append(el("small", null, +h.key.slice(11, 13) + "時"), el("b", null, h.ng.length ? "×" : String(h.score)));
-    if (isMilky(h)) b.append(el("i", null, "★"));
+    if (isStarGood(h)) b.append(el("i", null, "★"));
     b.title = h.ng.length ? `撮影不向き：${h.ng.map((g) => NG_TEXT[g]).join("・")}（${h.score}点）` : `${h.score}点`;
     b.addEventListener("click", () => { selectHour(h.key, true); $("hero").scrollIntoView({ block: "start", behavior: "smooth" }); });
     row.append(b);
@@ -1537,8 +1556,9 @@ function renderHero(key) {
       const line = el("span", "pl-sum star-line " + c);
       line.append(document.createTextNode(`星空 ${star.score}点（${w}）`));
       if (star.ng.length) line.append(el("small", null, `　${star.ng.map((g) => NG_TEXT[g]).join("・")}`));
-      if (isMilky(star)) line.append(el("small", null, "　★天の川ベストタイム"));
+      if (isStarGood(star)) line.append(el("small", null, "　★星空ベストタイム"));
       sb.append(line);
+      if (star.score > StarScore.NG_CAP) sb.append(el("span", "star-dir", `天の川：${milkyText(t, place).text}`));
       for (const [k, name, text] of STAR_WARN) if (star.flags[k]) sb.append(el("span", "star-warn", `${name}：${text}`));
     }
     if (flow) {
@@ -1595,9 +1615,9 @@ function renderHours(firstKey) {
     const b = el("button", "hitem"); b.type = "button"; b.dataset.key = k;
     b.setAttribute("aria-pressed", "false");
     const h = +k.slice(11, 13), newDay = h === 0 && (!isFine(k) || k.endsWith(":00"));
-    const sa = alt < -12 ? starAt(k, place, map) : null, mw = sa && isMilky(sa);
+    const sa = alt < -12 ? starAt(k, place, map) : null, mw = sa && isStarGood(sa);
     // 上の小さな札：日付の変わり目／ゴールデンアワー／ブルーアワー／天の川ベストタイム
-    const tag = newDay ? [shortDay(k.slice(0, 10)), "day"] : phase === "ゴールデンアワー" ? ["ゴールデン", "gold"] : phase === "ブルーアワー" ? ["ブルー", "blue"] : mw ? ["★天の川", "star"] : ["", ""];
+    const tag = newDay ? [shortDay(k.slice(0, 10)), "day"] : phase === "ゴールデンアワー" ? ["ゴールデン", "gold"] : phase === "ブルーアワー" ? ["ブルー", "blue"] : mw ? ["★星空", "star"] : ["", ""];
     b.append(el("span", "d " + tag[1], tag[0]));
     b.append(el("span", "t", keyLabel(k)));
     b.append(glyph(glyphKind(r, alt < -4), weatherName(r.code, r.cloud)));
@@ -2160,7 +2180,7 @@ function googleKit(div) {
   // 文字や印を地図の上に置く部品
   class Label extends g.OverlayView {
     constructor(pos, node) { super(); this.pos = pos; this.node = node; node.style.position = "absolute"; g.OverlayView.preventMapHitsAndGesturesFrom(node); }
-    onAdd() { this.getPanes().overlayMouseTarget.append(this.node); }
+    onAdd() { const panes = this.getPanes(); if (panes) panes.overlayMouseTarget.append(this.node); }
     draw() { const p = this.getProjection().fromLatLngToDivPixel(this.pos); if (p) { this.node.style.left = p.x + "px"; this.node.style.top = p.y + "px"; } }
     onRemove() { this.node.remove(); }
   }
@@ -2347,6 +2367,15 @@ function updateMap() {
     ray(az, 30, { color: MAP_COLORS.moon, weight: 5 });
     addLegend(MAP_COLORS.moon, "", `${h}時台の月・${compass(az)}（${Math.round(az)}°）・高さ${Math.round(moonAlt(t, lat, lon))}°`);
   } else legend.append(el("span", "note", `${h}時台は太陽も月も沈んでいます`));
+  // 夜（太陽が−12度より下）：天の川の明るい中心部、または帯のいちばん高い所の方角
+  if (sa < -12) {
+    const m = StarScore.milkyWay(t, lat, lon);
+    const tgt = m.center.alt > 0 ? m.center : m.top;
+    if (tgt.alt > 0) {
+      ray(tgt.az, 30, { color: "#8e6cc9", weight: 3, dash: "dash" });
+      addLegend("#8e6cc9", "dash", `${h}時台の天の川・${m.center.alt > 0 ? "明るい中心部" : "帯のいちばん高い所"}：${compass(tgt.az)}（${Math.round(tgt.az)}°）・高さ${Math.round(tgt.alt)}°`);
+    }
+  }
   // 地形：日の出・日の入りを遮る稜線
   const a = STATE.days.find((d) => d.date === date);
   if (a && a.terrain && CURRENT_TERRAIN) {

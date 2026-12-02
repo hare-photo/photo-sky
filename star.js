@@ -153,7 +153,46 @@
     return out.map((r) => ({ start: new Date(r.start), end: new Date(r.end + step) }));
   }
 
+  // ---- 天の川の位置（銀河の座標 → 空の方角・高さ）----
+  // 天の川は「銀河面」（銀緯0度）に沿った帯。中心部（いて座の方向）は銀経0度。
+  // 銀河の座標 → 赤道座標（J2000）→ その時刻・場所の方角（北0度・東90度）と高さ
+  const RAD = Math.PI / 180;
+  const GP = { ra: 192.85948, dec: 27.12825, lncp: 122.93192 };
+  function galToEq(l, b) {
+    const sd = Math.sin(GP.dec * RAD) * Math.sin(b * RAD) + Math.cos(GP.dec * RAD) * Math.cos(b * RAD) * Math.cos((GP.lncp - l) * RAD);
+    const dec = Math.asin(sd);
+    const y = Math.cos(b * RAD) * Math.sin((GP.lncp - l) * RAD);
+    const x = Math.cos(GP.dec * RAD) * Math.sin(b * RAD) - Math.sin(GP.dec * RAD) * Math.cos(b * RAD) * Math.cos((GP.lncp - l) * RAD);
+    return { ra: (GP.ra + Math.atan2(y, x) / RAD + 360) % 360, dec: dec / RAD };
+  }
+  function altAz(ra, dec, t, lat, lon) {
+    const jd = +t / 86400000 + 2440587.5;
+    const lst = (280.46061837 + 360.98564736629 * (jd - 2451545.0) + lon) % 360;
+    const H = (lst - ra) * RAD, d = dec * RAD, p = lat * RAD;
+    const alt = Math.asin(Math.sin(p) * Math.sin(d) + Math.cos(p) * Math.cos(d) * Math.cos(H)) / RAD;
+    const az = (Math.atan2(-Math.cos(d) * Math.sin(H), Math.sin(d) * Math.cos(p) - Math.cos(d) * Math.cos(H) * Math.sin(p)) / RAD + 360) % 360;
+    return { alt, az };
+  }
+  // ある時刻の天の川：中心部の方角と高さ、帯がいちばん高い所、帯が地平線と交わる2つの方角
+  function milkyWay(t, lat, lon) {
+    const c = galToEq(0, 0), center = altAz(c.ra, c.dec, t, lat, lon);
+    const pts = [];
+    for (let l = 0; l < 360; l += 2) { const e = galToEq(l, 0); pts.push({ l, ...altAz(e.ra, e.dec, t, lat, lon) }); }
+    const top = pts.reduce((a, b) => (b.alt > a.alt ? b : a));
+    const ends = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      if ((a.alt >= 0) !== (b.alt >= 0)) {
+        const f = a.alt / (a.alt - b.alt);
+        let dz = ((b.az - a.az + 540) % 360) - 180;
+        ends.push((a.az + dz * f + 360) % 360);
+      }
+    }
+    return { center, top, ends };
+  }
+
   const api = {
+    milkyWay, galToEq, altAz,
     score, flags, cutReasons, runs, dewPointMagnus, WEIGHTS, CUT, NG_CAP,
     setLightPollutionProvider(fn) { lightPollutionProvider = fn || (() => null); },
     _items: { scoreMoon, scoreCloud, scoreDark, scoreClarity, scoreWind, scoreDew, scoreLight },
