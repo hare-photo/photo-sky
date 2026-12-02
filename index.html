@@ -395,7 +395,7 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
 .seg button { border: 0; border-radius: 0; font-size: .8rem; padding: 4px 12px; background: transparent; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button[aria-pressed="true"], #gridBtn[aria-pressed="true"] { background: var(--accent-soft); font-weight: 700; }
-#gridBtn, #meBtn { font-size: .8rem; padding: 4px 12px; border-radius: 999px; }
+#gridBtn, #meBtn, #homeBtn { font-size: .8rem; padding: 4px 12px; border-radius: 999px; }
 #meBtn[aria-pressed="true"] { background: #e3edfd; border-color: #1a73e8; color: #1a5fc4; font-weight: 700; }
 .me, .leaflet-div-icon.me { background: none; border: 0; }
 .me span { display: block; transform: translate(-50%, -50%); width: 100px; height: 100px; pointer-events: none; }
@@ -530,6 +530,7 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
       <p class="note" id="mapNote" hidden>Google マップを読み込めなかったため、国土地理院の地図で表示しています。</p>
       <div class="mapbar">
         <button type="button" id="gridBtn" aria-pressed="true">周りの雲の色を表示</button>
+        <button type="button" id="homeBtn">◎ 検索地に戻る</button>
         <button type="button" id="meBtn" aria-pressed="false">自分の位置と向き</button>
         <span class="note" id="meDir"></span>
       </div>
@@ -2525,6 +2526,11 @@ $("meBtn").addEventListener("click", async () => {
   $("meBtn").setAttribute("aria-pressed", String(meOn));
   if (meOn) { if (!(await meStart())) { meOn = false; $("meBtn").setAttribute("aria-pressed", "false"); } }
   else meStop();
+});
+// 検索地（いま予報を出している場所）に地図を戻す
+$("homeBtn").addEventListener("click", () => {
+  if (!MK || !STATE) return;
+  MK.setView(STATE.place.latitude, STATE.place.longitude, Math.max(MK.getZoom(), 12));
 });
 // 縮尺のスライダー：動かすと地図の縮尺が変わり、指で拡大・縮小するとスライダーも動く
 function syncZoomRange() { if (MK) $("zoomRange").value = String(Math.round(MK.getZoom())); }
