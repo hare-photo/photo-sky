@@ -234,6 +234,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .hitem { flex: none; width: 58px; border: 1px solid transparent; border-radius: 12px; padding: 6px 2px 6px; display: grid; justify-items: center; gap: 2px; background: transparent; scroll-snap-align: start; font-variant-numeric: tabular-nums; }
 .hitem[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 .hitem .t { font-size: .72rem; color: var(--muted); }
+.stepbar { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.stepbar .note { flex: 1 1 14em; font-size: .7rem; }
 .hitem .d { font-size: .58rem; font-weight: 700; height: 1.5em; line-height: 1.5em; padding: 0 4px; border-radius: 999px; white-space: nowrap; color: var(--accent); }
 .hitem .d.gold { background: var(--sky-gold); color: #4a2a05; }
 .hitem .d.blue { background: var(--sky-blue); color: #fff; }
@@ -509,6 +511,10 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
   <section class="hero" id="hero" hidden></section>
 
   <section class="hours" id="hours" hidden>
+    <div class="stepbar">
+      <span class="seg" role="group" aria-label="時間の細かさ"><button type="button" data-step="60">1時間</button><button type="button" data-step="30">30分</button><button type="button" data-step="15">15分</button></span>
+      <span class="note" id="fineNote" hidden>太陽・月の位置と光は分単位の計算。雲・気温などは1時間ごとの予報をなめらかにつないだ値</span>
+    </div>
     <div class="chips jump" id="jump"></div>
     <div class="hscroll" id="hscroll" role="list" aria-label="時間ごとの予報"></div>
   </section>
@@ -708,7 +714,24 @@ const jstHourKey = (d) => {
   return `${p.year}-${p.month}-${p.day}T${p.hour === "24" ? "00" : p.hour}`;
 };
 const keyOfHour = (iso, h) => `${iso}T${String(h).padStart(2, "0")}`;
-const keyToDate = (k) => jstDate(k.slice(0, 10), +k.slice(11, 13), 30);
+// 時間の目印（key）：1時間ごとは "2026-12-01T16"（その1時間の真ん中 16:30 を代表にする）、
+// 15分・30分ごとは "2026-12-01T16:15"（その時刻ちょうど）
+const isFine = (k) => k.length > 13;
+const hourOf = (k) => k.slice(0, 13);
+let STEP = [60, 30, 15].includes(+store("step")) ? +store("step") : 60;   // 横並びの細かさ（分）
+const slotMin = (k) => (isFine(k) ? STEP : 60);
+const slotStart = (k) => jstDate(k.slice(0, 10), +k.slice(11, 13), isFine(k) ? +k.slice(14, 16) : 0);
+const keyToDate = (k) => (isFine(k) ? slotStart(k) : jstDate(k.slice(0, 10), +k.slice(11, 13), 30));
+const keyLabel = (k) => (isFine(k) ? `${+k.slice(11, 13)}:${k.slice(14, 16)}` : `${+k.slice(11, 13)}時`);
+// ある時刻を含む区切りの目印（いまの細かさで）
+function keyAt(d) {
+  const hk = jstHourKey(d);
+  if (STEP === 60) return hk;
+  const mm = +new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", minute: "2-digit" }).format(d);
+  return `${hk}:${String(Math.floor(mm / STEP) * STEP).padStart(2, "0")}`;
+}
+// 1時間ごとの目印 → いまの細かさの目印（1時間の真ん中 :30 を含む区切り）
+const toStepKey = (k) => (STEP === 60 ? hourOf(k) : isFine(k) ? keyAt(slotStart(k)) : `${hourOf(k)}:30`);
 const addHourKey = (k, n) => jstHourKey(new Date(jstDate(k.slice(0, 10), +k.slice(11, 13)).getTime() + n * 3600000));
 const WEEK = "日月火水木金土";
 const dayLabel = (iso) => `${+iso.slice(5, 7)}月${+iso.slice(8)}日（${WEEK[new Date(iso + "T12:00:00Z").getUTCDay()]}）`;
@@ -966,8 +989,8 @@ function sunFrontAt(t, place) {
 }
 // その1時間のうち、太陽が出ている時刻を選んで判定（日が差す時間の真ん中に近い時刻）
 function sunFront(key, place) {
-  const base = jstDate(key.slice(0, 10), +key.slice(11, 13)).getTime();
-  for (const m of [30, 15, 45, 5, 55]) {
+  const base = slotStart(key).getTime(), len = slotMin(key);
+  for (const m of len === 60 ? [30, 15, 45, 5, 55] : [0, len / 2, len - 1]) {
     const t = new Date(base + m * 60000);
     if (apparentAlt(sunAlt(t, place.latitude, place.longitude)) >= 0.5) return sunFrontAt(t, place);
   }
@@ -1072,10 +1095,10 @@ const TERRAIN_MIN = 5;  // 平地との差がこの分数以上のときだけ�
 let CURRENT_TERRAIN = null;
 function sunlight(key, place) {
   const { latitude: lat, longitude: lon } = place;
-  const base = jstDate(key.slice(0, 10), +key.slice(11, 13)).getTime();
+  const base = slotStart(key).getTime(), len = slotMin(key);
   let up = false;
   const lit = [];  // 1分ごとに、日が当たっているか
-  for (let m = 0; m < 60; m++) {
+  for (let m = 0; m < len; m++) {
     const p = SunCalc.getPosition(new Date(base + m * 60000), lat, lon);
     const app = apparentAlt(p.altitude * DEG) + 0.27;
     if (app > 0) up = true;
@@ -1084,12 +1107,12 @@ function sunlight(key, place) {
   const first = lit.indexOf(true), last = lit.lastIndexOf(true);
   if (first < 0) {
     if (up) return { state: "shade" };
-    return { state: sunAlt(new Date(base + 1800000), lat, lon) > -18 ? "below" : "night" };
+    return { state: sunAlt(new Date(base + (len / 2) * 60000), lat, lon) > -18 ? "below" : "night" };
   }
   const t = (m) => fmtTime(new Date(base + m * 60000));
   // 光の角度は、日が当たっている時間の真ん中で計算する
   const geom = lightGeom(new Date(base + Math.round((first + last) / 2) * 60000), lat, lon);
-  return { state: "day", from: first > 0 ? t(first) : null, until: last < 59 ? t(last + 1) : null, geom };
+  return { state: "day", from: first > 0 ? t(first) : null, until: last < len - 1 ? t(last + 1) : null, geom };
 }
 const signed = (n) => (n > 0 ? "+" : "−") + Math.abs(n) + "分";
 
@@ -1170,7 +1193,7 @@ function starInput(r, d, place) {
 }
 // その時間（○時台の真ん中）の星空の判定
 function starAt(key, place, map) {
-  const r = map[key]; if (!r) return null;
+  const r = recAt(map, key); if (!r) return null;
   const d = keyToDate(key);
   return { key, ...StarScore.score(starInput(r, d, place)) };
 }
@@ -1421,6 +1444,20 @@ function magicBar(date, place, selKey) {
   return wrap;
 }
 
+// 15分・30分ごとの値：前後の1時間ごとの予報を、時刻の割合でなめらかにつなぐ（気象庁の予報は1時間ごとのため）
+const LERP_FIELDS = ["cloud", "low", "mid", "high", "temp", "feel", "wind", "pop", "w850", "w700", "w300", "dew", "rh", "vis"];
+function recAt(map, key) {
+  if (!isFine(key)) return map[key];
+  const hk = hourOf(key), a = map[hk];
+  if (!a) return null;
+  const f = +key.slice(14, 16) / 60, b = map[addHourKey(hk, 1)];
+  const out = { ...(b && f >= 0.5 ? b : a) };   // 天気の種類・風向きなどは近い方の時間
+  if (b) for (const k of LERP_FIELDS) if (a[k] != null && b[k] != null) out[k] = a[k] + (b[k] - a[k]) * f;
+  for (const k of ["cloud", "low", "mid", "high", "pop", "rh"]) if (out[k] != null) out[k] = Math.round(out[k]);
+  out.sun = a.sun == null ? null : Math.round((a.sun * STEP) / 60);   // 日照は区切りの長さに合わせる
+  out.rain = RAIN_CODES.includes(out.code) || SNOW_CODES.includes(out.code);
+  return out;
+}
 // その日（0時〜23時）の最高・最低気温。予報が半日分もないときは出さない
 function dayTemps(map, iso) {
   const ts = [];
@@ -1430,14 +1467,14 @@ function dayTemps(map, iso) {
 function renderHero(key) {
   const { place, map } = STATE;
   const hero = $("hero"); hero.textContent = "";
-  const r = map[key];
+  const r = recAt(map, key);
   const t = keyToDate(key), date = key.slice(0, 10);
-  const nowKey = jstHourKey(new Date());
+  const nowKey = keyAt(new Date());
   const [, phase] = skyPhase(sunAlt(t, place.latitude, place.longitude));
 
   const top = el("div", "hero-top");
-  top.append(el("h3", null, `${key === nowKey ? "いま　" : ""}${dayLabel(date)} ${+key.slice(11, 13)}時`), el("span", "phase", phase));
-  if (key !== nowKey && map[nowKey]) {
+  top.append(el("h3", null, `${key === nowKey ? "いま　" : ""}${dayLabel(date)} ${keyLabel(key)}`), el("span", "phase", phase));
+  if (key !== nowKey && recAt(map, nowKey)) {
     const b = el("button", "backnow", "いまに戻る"); b.type = "button";
     b.addEventListener("click", () => selectHour(nowKey, true));
     top.append(b);
@@ -1475,7 +1512,7 @@ function renderHero(key) {
   const stats = el("div", "stats");
   const wsub = `${windWord(r.wind)}${r.wdir != null ? "・" + compass(r.wdir) + "から" : ""}`;
   for (const [label, val, sub, title] of [["全雲量", r.cloud + "%"], ["降水確率", popText(r.pop)], ["風", r.wind.toFixed(1) + "m", wsub, "地上の風の強さ（1秒あたりのm）"],
-    ["日照", r.sun == null ? "—" : r.sun + "分", "", "その1時間（60分）のうち、日が差す時間の予報"]]) {
+    ["日照", r.sun == null ? "—" : r.sun + "分", slotMin(key) === 60 ? "" : `${slotMin(key)}分のうち`, `その${slotMin(key)}分のうち、日が差す時間の予報`]]) {
     const s = el("div", "stat"); s.append(el("span", null, label), el("b", null, val)); if (sub) s.append(el("small", null, sub)); if (title) s.title = title; stats.append(s);
   }
   hero.append(stats);
@@ -1536,46 +1573,50 @@ function renderHero(key) {
   hero.hidden = false;
 }
 
-function hourKeysFrom(startKey, n) { const out = []; let k = startKey; for (let i = 0; i < n; i++) { out.push(k); k = addHourKey(k, 1); } return out; }
 
 function renderHours(firstKey) {
   const { place, map } = STATE;
   const sc = $("hscroll"); sc.textContent = "";
-  const keys = hourKeysFrom(firstKey, 48).filter((k) => map[k]);
+  // 細かさごとの区切り：1時間＝48時間ぶん、30分＝48時間ぶん、15分＝36時間ぶん
+  const n = STEP === 60 ? 48 : STEP === 30 ? 96 : 144;
+  const t0 = slotStart(STEP === 60 ? firstKey : keyAt(slotStart(firstKey))).getTime();
+  const keys = [];
+  for (let i = 0; i < n; i++) { const k = STEP === 60 ? addHourKey(firstKey, i) : keyAt(new Date(t0 + i * STEP * 60000)); if (recAt(map, k)) keys.push(k); }
   if (!keys.length) { $("hours").hidden = true; return; }
+  $("fineNote").hidden = STEP === 60;
   for (const k of keys) {
-    const r = map[k], t = keyToDate(k);
+    const r = recAt(map, k), t = keyToDate(k);
     const alt = sunAlt(t, place.latitude, place.longitude);
     const [tok, phase] = skyPhase(alt);
     const b = el("button", "hitem"); b.type = "button"; b.dataset.key = k;
     b.setAttribute("aria-pressed", "false");
-    const h = +k.slice(11, 13);
+    const h = +k.slice(11, 13), newDay = h === 0 && (!isFine(k) || k.endsWith(":00"));
     const sa = alt < -12 ? starAt(k, place, map) : null, mw = sa && isMilky(sa);
     // 上の小さな札：日付の変わり目／ゴールデンアワー／ブルーアワー／天の川ベストタイム
-    const tag = h === 0 ? [shortDay(k.slice(0, 10)), "day"] : phase === "ゴールデンアワー" ? ["ゴールデン", "gold"] : phase === "ブルーアワー" ? ["ブルー", "blue"] : mw ? ["★天の川", "star"] : ["", ""];
+    const tag = newDay ? [shortDay(k.slice(0, 10)), "day"] : phase === "ゴールデンアワー" ? ["ゴールデン", "gold"] : phase === "ブルーアワー" ? ["ブルー", "blue"] : mw ? ["★天の川", "star"] : ["", ""];
     b.append(el("span", "d " + tag[1], tag[0]));
-    b.append(el("span", "t", h + "時"));
+    b.append(el("span", "t", keyLabel(k)));
     b.append(glyph(glyphKind(r, alt < -4), weatherName(r.code, r.cloud)));
     b.append(el("span", "temp", Math.round(r.temp) + "°"));
     b.append(el("span", "c", "雲" + r.cloud + "%"));
     b.append(el("span", "p", "☂" + popText(r.pop)));
     const bar = el("span", "bar"); bar.style.background = `var(${tok})`; bar.title = phase; b.append(bar);
-    b.setAttribute("aria-label", `${h}時 ${weatherName(r.code, r.cloud)} 気温${Math.round(r.temp)}度 雲${r.cloud}% 降水確率${popText(r.pop)}`);
+    b.setAttribute("aria-label", `${keyLabel(k)} ${weatherName(r.code, r.cloud)} 気温${Math.round(r.temp)}度 雲${r.cloud}% 降水確率${popText(r.pop)}`);
     b.addEventListener("click", () => selectHour(k, false));
     sc.append(b);
   }
   // すぐ飛べるボタン（日の出・夕方前・日の入り・暗くなる時間）
   const jump = $("jump"); jump.textContent = "";
-  const firstT = keyToDate(firstKey).getTime() - 1800000, lastT = firstT + 48 * 3600000;
+  const firstT = slotStart(keys[0]).getTime(), lastT = slotStart(keys[keys.length - 1]).getTime() + STEP * 60000;
   const targets = [];
-  const nowKey = jstHourKey(new Date());
-  if (map[nowKey] && keys.includes(nowKey)) targets.push(["いま", nowKey]);
+  const nowKey = keyAt(new Date());
+  if (keys.includes(nowKey)) targets.push(["いま", nowKey]);
   for (let d = firstKey.slice(0, 10), i = 0; i < 3; d = addDays(d, 1), i++) {
     const st = sunTimes(d, place.latitude, place.longitude);
     const lbl = i === 0 ? "" : (i === 1 ? "翌" : "翌々");
     for (const [time, name] of [[st.sunrise, "日の出"], [st.goldenHour, "夕方のゴールデン"], [st.sunset, "日の入り"]]) {
       if (!time || isNaN(time) || time.getTime() < firstT || time.getTime() > lastT) continue;
-      const k = jstHourKey(time); if (!map[k]) continue;
+      const k = keyAt(time); if (!keys.includes(k)) continue;
       targets.push([`${lbl}${name} ${fmtTime(time)}`, k]);
     }
   }
@@ -1588,6 +1629,7 @@ function renderHours(firstKey) {
 }
 
 function selectHour(key, scroll) {
+  key = toStepKey(key);   // 日ごとの欄などから1時間の目印で呼ばれても、いまの細かさに合わせる
   selectedKey = key;
   renderHero(key);
   document.querySelectorAll("#hscroll .hitem").forEach((b) => {
@@ -1988,7 +2030,8 @@ function renderResults(keepKey) {
   const firstKey = start === tokyoToday() && map[nowKey] ? nowKey : keyOfHour(start, 4);
   const scroll = $("hscroll").scrollLeft;
   renderHours(firstKey);
-  const sel = keepKey && map[keepKey] ? keepKey : (map[firstKey] ? firstKey : Object.keys(map).sort().find((k) => k >= firstKey) || firstKey);
+  let sel = keepKey && recAt(map, toStepKey(keepKey)) ? keepKey : (map[firstKey] ? firstKey : Object.keys(map).sort().find((k) => k >= firstKey) || firstKey);
+  if (!keepKey && sel === nowKey) sel = keyAt(new Date());   // 15分・30分ごとのときは、いまの区切りを選ぶ
   showMapCard();
   selectHour(sel, false);
   $("hscroll").scrollLeft = keepKey ? scroll : 0;
@@ -2358,7 +2401,7 @@ function sunnyNearby(key) {
   const { latitude: lat, longitude: lon } = LOADED.place;
   const cands = [];
   GRID.pts.forEach((p, i) => {
-    const r = GRID.maps[i][key];
+    const r = GRID.maps[i][hourOf(key)];
     if (!r) return;
     const km = Math.hypot((p[0] - lat) * 111.32, (p[1] - lon) * 111.32 * Math.cos(lat / DEG));
     if (km < 5) return;
@@ -2381,7 +2424,7 @@ async function drawGrid() {
   const lat0 = LOADED.place.latitude, dLat = GRID_KM / 2 / 111.32, dLon = GRID_KM / 2 / (111.32 * Math.cos(lat0 / DEG));
   let any = false;
   GRID.pts.forEach((p, i) => {
-    const r = GRID.maps[i][selectedKey];
+    const r = GRID.maps[i][hourOf(selectedKey)];
     if (!r) return;
     any = true;
     const th = cloudThick(r);
@@ -2485,6 +2528,19 @@ $("meBtn").addEventListener("click", async () => {
 });
 // 縮尺のスライダー：動かすと地図の縮尺が変わり、指で拡大・縮小するとスライダーも動く
 function syncZoomRange() { if (MK) $("zoomRange").value = String(Math.round(MK.getZoom())); }
+// 横並びの細かさ（1時間・30分・15分）
+function syncStepButtons() { document.querySelectorAll("[data-step]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.step === STEP))); }
+document.querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => {
+  // 選んでいた時間を引き継ぐ（「いま」を選んでいたら、新しい細かさでも「いま」の区切り）
+  const keep = !selectedKey ? null : selectedKey === keyAt(new Date()) ? new Date() : keyToDate(selectedKey);
+  STEP = +b.dataset.step; store("step", STEP); syncStepButtons();
+  if (LOADED) {
+    renderResults(keep ? keyAt(keep) : null);
+    const on = document.querySelector('#hscroll .hitem[aria-pressed="true"]');
+    if (on) on.scrollIntoView({ block: "nearest", inline: "center" });
+  }
+}));
+syncStepButtons();
 $("zoomRange").addEventListener("input", () => { if (MK) MK.setZoom(+$("zoomRange").value); });
 $("gridBtn").setAttribute("aria-pressed", String(gridOn));
 $("gridBtn").addEventListener("click", () => {
