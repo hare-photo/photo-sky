@@ -610,7 +610,8 @@ const LAYER_WARN = { short: "低い厚い雲で遮られやすい", long: "低�
 const LAYER_GOOD = { short: "高い薄い雲で斜光・夕焼け向き", long: "高い薄い雲が光を拡散し、ドラマチックな斜光・夕焼けになりやすい" };
 function layerJudge(r) {
   if (r.low >= 60 && r.high < 30) return "warn";
-  if (r.low <= 20 && r.high >= 30 && r.high <= 70) return "good";
+  // 雨や曇り（全雲量90%以上）のときは、層の組み合わせが良くても「好条件」にしない
+  if (r.low <= 20 && r.high >= 30 && r.high <= 70 && !r.rain && r.cloud < 90) return "good";
   return null;
 }
 // 1時間ぶんの光のメモ（ルール3・4）。太陽の光についてのメモなので、太陽が出ている時間だけ出す
@@ -1316,7 +1317,9 @@ function analyzeDay(map, date, place, extra = {}) {
     summary = `夕方にかけて雲量${avg("cloud")}%前後。` + cloudBand(avg("cloud")).sentence;
     bandName = cloudBand(avg("cloud")).name;
     const js = evening.map(layerJudge);
-    if (js.includes("good")) { kind = "good"; summary += "。さらに" + LAYER_GOOD.long + "条件です"; }
+    // 日中（日の出〜日の入り）に雨の時間があったり、夕方が曇り（全雲量90%以上）の日は「好条件」にしない
+    const dull = dayRows.some((r) => r.rain) || avg("cloud") >= 90;
+    if (js.includes("good") && !dull) { kind = "good"; summary += "。さらに" + LAYER_GOOD.long + "条件です"; }
     else if (js.includes("warn")) { kind = "warn"; summary += "。ただし" + LAYER_WARN.long + "ので注意"; }
   } else { kind = "none"; summary = "夕方の予報がありません。"; }
   if (kind !== "rain" && kind !== "none" && dayRows.some((r) => r.rain)) summary += "（日中に雨の時間帯あり）";
