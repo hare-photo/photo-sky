@@ -832,6 +832,26 @@ async function findAddress(q) {
   }
   return out;
 }
+// 市区町村の一覧から、名前が合うもの（「白浜」→「西牟婁郡白浜町」、「高山」→「高山市」）
+function municipalityMatches(qn) {
+  if (!AREAS || qn.length < 2) return [];
+  let pref = null, name = qn;
+  const m = qn.match(PREF_RE);
+  if (m && qn.length > m[1].length) { pref = m[1]; name = qn.slice(pref.length); }
+  const base = name.replace(/(市|町|村|区)$/, "");
+  const out = [];
+  for (const [pf, rows] of Object.entries(AREAS)) {
+    if (pref && pf !== pref) continue;
+    for (const [n, la, lo] of rows) {
+      const short = n.replace(/^.+?郡/, "").replace(/^.+?市(?=.+区$)/, "");
+      if ([base + "市", base + "町", base + "村", base + "区"].includes(short) || short === name) out.push({ admin1: pf, sub: "", name: n, latitude: la, longitude: lo });
+    }
+  }
+  // 同じ名前なら 市 → 区 → 町 → 村 の順（大きな所を先に）
+  const rank = (n) => "市区町村".indexOf(n.slice(-1));
+  out.sort((a, b) => rank(a.name) - rank(b.name));
+  return out.slice(0, 4);
+}
 async function findPlaces(text) {
   const q = text.trim();
   if (looksLikeAddress(q.replace(/\s+/g, ""))) {
@@ -842,7 +862,7 @@ async function findPlaces(text) {
     const isStation = /.+駅$/.test(q.replace(/\s+/g, ""));
     const nq = isStation ? q.replace(/\s+/g, "").replace(/駅$/, "") + " 駅" : q;
     const rs = await getJSON("https://nominatim.openstreetmap.org/search",
-      { q: nq, format: "jsonv2", countrycodes: "jp", limit: 8, "accept-language": "ja", addressdetails: 1 });
+      { q: nq, format: "jsonv2", countrycodes: "jp", limit: 10, "accept-language": "ja", addressdetails: 1 });
     const out = [];
     for (const r of rs) {
       const a = r.address || {};
@@ -859,9 +879,16 @@ async function findPlaces(text) {
       out.push(p);
     }
     const qn = q.replace(/\s+/g, "");
-    const score = (p) => p.name === qn ? 0 : p.name.startsWith(qn) ? 1 : p.name.includes(qn) ? 2 : 3;
-    out.sort((a, b) => score(a) - score(b));
-    if (out.length) return out;
+    // 名前の合い方で並べる。「白浜」に対する「白浜駅」「白浜町」も同じ名前として扱い、
+    // 同じ順位の中では検索の窓口の順（よく知られた場所が先）を保つ
+    const base = qn.replace(/(駅|町|市|村)$/, "");
+    const score = (p) => { const nb = p.name.replace(/(駅|町|市|村)$/, ""); return p.name === qn || nb === base ? 0 : p.name.startsWith(qn) ? 1 : p.name.includes(qn) ? 2 : 3; };
+    out.forEach((p, i) => { p._i = i; });
+    out.sort((a, b) => score(a) - score(b) || a._i - b._i);
+    // 市区町村の名前に当たるとき（白浜 → 白浜町）は、その市区町村を一番上に
+    const muni = municipalityMatches(qn);
+    const merged = [...muni, ...out.filter((p) => !muni.some((m) => m.admin1 === p.admin1 && Math.abs(m.latitude - p.latitude) < 0.05 && Math.abs(m.longitude - p.longitude) < 0.05 && p.name.replace(/(駅|町|市|村)$/, "") === base))];
+    if (merged.length) return merged;
   } catch (e) { /* 次の方法で探す */ }
   let name = q.replace(/\s+/g, ""), pref = null;
   const m = name.match(PREF_RE);
