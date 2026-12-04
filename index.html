@@ -2609,7 +2609,7 @@ function sunnyNearby(key) {
 async function drawGrid() {
   if (!MK) return;
   MK.clear("grid");
-  if (!gridOn || !LOADED) return;
+  if (!gridOn || !LOADED || radarOn) return;   // 雨雲を出している間は、雲の色の四角は重ねない（見分けにくいため）
   const want = `${keyOf(LOADED.place)}:${LOADED.start}:${addDays(LOADED.end, 1)}`;
   if (!GRID || GRID.key !== want) {
     const g = await ensureGrid();
@@ -2794,6 +2794,7 @@ function radarSet(on) {
   } else {
     radarPlay(false); radarClear(); $("radarBox").hidden = true;
   }
+  drawGrid();
 }
 // 拡大しすぎると雨雲の画像が出ない（Google マップのとき）ので、そのことを知らせる
 function radarZoomNote() {
