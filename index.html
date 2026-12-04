@@ -292,7 +292,7 @@ details.day[open] > summary { border-bottom: 1px solid var(--line); }
 .sun .noon small { color: var(--muted); font-size: .78rem; }
 .section-title { font-size: .78rem; color: var(--muted); font-weight: 700; letter-spacing: .06em; margin: 0 0 6px; }
 .verdict { display: grid; gap: 8px; }
-.verdict p { margin: 0; }
+.verdict p { margin: 0; font-size: .86rem; line-height: 1.5; }
 .pill { justify-self: start; font-size: .74rem; font-weight: 700; letter-spacing: .04em; padding: 1px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
 .pill.good { background: var(--good-soft); color: var(--good); }
 .pill.warn { background: var(--warn-soft); color: var(--warn); }
@@ -344,6 +344,21 @@ details.day[open] > summary { border-bottom: 1px solid var(--line); }
 .slot.is-good .slot-memo { color: var(--good); font-weight: 700; }
 .slot.is-warn .slot-memo { color: var(--warn); font-weight: 700; }
 
+.slotgrid { display: grid; gap: 3px; }
+.sg-head, .sg-row { display: grid; grid-template-columns: 2.5em 22px minmax(0, .6fr) minmax(0, .85fr) minmax(0, 2fr) minmax(0, 1.15fr); gap: 5px; gap: 6px; align-items: center; }
+.sg-head { font-size: .68rem; color: var(--muted); padding: 0 8px; }
+.sg-row { text-align: left; padding: 3px 8px; min-height: 34px; border-radius: 10px; font-variant-numeric: tabular-nums; font-size: .86rem; }
+.sg-row svg.g { width: 22px; height: 22px; }
+.sg-row.is-good { border-color: var(--good); }
+.sg-row.is-warn { border-color: var(--warn); }
+.sg-t { font-weight: 700; }
+.sg-temp { font-weight: 700; }
+.sg-p { color: var(--rain); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-p small { font-size: .72rem; font-weight: 700; margin-left: 3px; }
+.sg-sun { font-size: .8rem; font-weight: 700; color: var(--muted); }
+.sg-sun.ok { color: var(--good); }
+.sg-sun.mid { color: var(--accent); }
+.sg-sun.bad { color: var(--warn); }
 .tl-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
 table.tl { border-collapse: separate; border-spacing: 2px; font-size: .7rem; font-variant-numeric: tabular-nums; }
 table.tl th { font-weight: 500; color: var(--muted); padding: 0 6px 0 0; white-space: nowrap; text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; }
@@ -1406,8 +1421,9 @@ function analyzeDay(map, date, place, extra = {}) {
   } else { kind = "none"; summary = "夕方の予報がありません。"; }
   if (kind !== "rain" && kind !== "none" && dayRows.some((r) => r.rain)) summary += "（日中に雨の時間帯あり）";
 
-  const slots = [[srH, "早朝"], [12, "昼"], [evStart, "夕方前"], [ssH, "日没頃"]]
-    .filter(([hr]) => byHour[hr]).map(([hr, label]) => ({ hour: hr, label, r: byHour[hr], ...hourMemo(byHour[hr], sunlight(keyOfHour(date, hr), place)) }));
+  // 時間帯の一覧：6時から18時まで2時間おき
+  const slots = [6, 8, 10, 12, 14, 16, 18]
+    .filter((hr) => byHour[hr]).map((hr) => ({ hour: hr, r: byHour[hr], ...hourMemo(byHour[hr], sunlight(keyOfHour(date, hr), place)) }));
 
   const night = nightInfo(date, lat, lon);
   const darkRows = [];
@@ -1848,7 +1864,7 @@ function renderDayBody(a, map, place) {
 
   const v = el("div", "verdict");
   const [pt, pc] = pillOf(a);
-  v.append(el("span", "pill " + pc, pt), el("p", null, a.summary));
+  v.append(el("p", null, a.summary));   // 札（快晴・雨など）は日付の行にあるので、ここでは文だけ
   body.append(v);
 
   // ---- 切り替えの見出し ----
@@ -1866,25 +1882,35 @@ function renderDayBody(a, map, place) {
   }
   body.append(tabs);
 
-  // 撮影の時間帯（1時間1行）
+  // 時間帯（2時間おき・1行に1時間。スマホでも縦に動かさず見られるよう、項目を絞る）
   const sp = el("div", "panel");
   if (a.slots.length) {
-    const list = el("div", "slotlist");
+    const list = el("div", "slotgrid");
+    const head = el("div", "sg-head");
+    for (const h of ["時刻", "", "気温", "雲", "降水", "太陽"]) head.append(el("span", null, h));
+    list.append(head);
+    // 太陽の見え方を短い言葉に
+    const SUN_SHORT = { ok: "見える", mid: "ときどき", bad: "隠れる" };
     for (const s of a.slots) {
-      const row = el("button", "slotrow" + (s.judge === "good" ? " is-good" : s.judge === "warn" ? " is-warn" : "")); row.type = "button";
-      const t = el("span", "sr-time"); t.append(el("b", null, `${String(s.hour).padStart(2, "0")}:00`), el("small", null, s.label));
-      const mid = el("span", "sr-mid");
-      mid.append(el("span", "sr-wx", `${weatherName(s.r.code, s.r.cloud)}・${Math.round(s.r.temp)}℃（体感${Math.round(s.r.feel)}℃）・風${s.r.wind.toFixed(1)}m（${windWord(s.r.wind)}）・降水${popText(s.r.pop)}${s.r.prec >= 0.1 ? `（${mmText(s.r.prec)}/時）` : ""}`));
-      mid.append(el("span", "sr-memo", s.text));
-      const so = sunOutlook(sunFront(keyOfHour(a.date, s.hour), place), cloudFlow(s.r), s.r);
-      if (so) mid.append(el("span", "sr-sun " + so.cls, so.text));
-      const right = el("span", "sr-right");
-      right.append(el("b", null, s.r.cloud + "%"));
-      row.append(t, mid, right);
-      row.addEventListener("click", () => { selectHour(keyOfHour(a.date, s.hour), true); $("hero").scrollIntoView({ block: "start", behavior: "smooth" }); });
+      const key = keyOfHour(a.date, s.hour), r = s.r;
+      const row = el("button", "sg-row" + (s.judge === "good" ? " is-good" : s.judge === "warn" ? " is-warn" : "")); row.type = "button";
+      const night = sunAlt(keyToDate(key), place.latitude, place.longitude) < -4;
+      row.append(el("span", "sg-t", `${s.hour}時`));
+      row.append(glyph(glyphKind(r, night), weatherName(r.code, r.cloud)));
+      row.append(el("span", "sg-temp", `${Math.round(r.temp)}°`));
+      row.append(el("span", "sg-c", `${r.cloud}%`));
+      const pr = el("span", "sg-p", popText(r.pop));
+      if (r.prec >= 0.1) pr.append(el("small", null, mmText(r.prec)));
+      row.append(pr);
+      const so = sunOutlook(sunFront(key, place), cloudFlow(r), r);
+      const sunTxt = r.rain ? "雨" : so ? SUN_SHORT[so.cls] : sunlight(key, place).state === "shade" ? "山の陰" : "—";
+      row.append(el("span", "sg-sun " + (r.rain ? "bad" : so ? so.cls : ""), sunTxt));
+      row.setAttribute("aria-label", `${s.hour}時 ${weatherName(r.code, r.cloud)} ${Math.round(r.temp)}度 雲${r.cloud}% 降水確率${popText(r.pop)} ${so ? so.text : ""} ${s.text}`);
+      row.title = s.text;   // 光のメモ（押すと上の大きなカードに詳しく出る）
+      row.addEventListener("click", () => { selectHour(key, true); $("hero").scrollIntoView({ block: "start", behavior: "smooth" }); });
       list.append(row);
     }
-    sp.append(list, el("div", "note", "行を押すと、上の大きなカードにその時間を表示します。右の数字は全雲量。"));
+    sp.append(list, el("div", "note", "行を押すと、上の大きなカードに詳しい光のメモが出ます。太陽＝その時間に太陽が見えるか。緑の枠は好条件、赤の枠は注意。"));
   } else sp.append(el("div", "note", "この日の時間帯の予報はまだありません。"));
   panels.slots = sp;
 
