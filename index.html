@@ -249,6 +249,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .hitem .temp { font-weight: 700; font-size: .92rem; }
 .hitem .c { font-size: .72rem; }
 .hitem .p { font-size: .7rem; color: var(--rain); }
+.hitem .mm { font-size: .64rem; color: var(--rain); font-weight: 700; min-height: 1em; line-height: 1; }
 .hitem .bar { width: 36px; height: 4px; border-radius: 2px; }
 
 /* 雲の層の見かた */
@@ -577,6 +578,7 @@ details.mapcard > summary small { font-weight: 400; font-size: .76rem; color: va
   <footer>
     <details class="about"><summary>データと計算について</summary>
     <span>雲・天気・気温・風：気象庁の数値予報（MSM・GSM）を Open-Meteo の気象庁専用窓口から取得（およそ10日先まで）。それより先は欧州中期予報センター（ECMWF）の予報で補い「参考」と表示。</span>
+    <span>降水量：その1時間の降水量の予報（気象庁、11日目からは欧州の予報）。言い方は気象庁の予報用語（弱い雨＝1時間3mm未満、やや強い雨＝10〜20mm、強い雨＝20〜30mm、激しい雨＝30〜50mm など）。日ごとの行の数字はその日の合計。</span>
     <span>降水確率：気象庁の窓口では配信されていないため、欧州中期予報センター（ECMWF）の予報から。</span>
     <span>マジックアワー：ゴールデンアワー＝太陽が地平線の上6度〜下4度、ブルーアワー＝下4度〜下6度。雲の流れ：雲がある高さ（約1.5km、中くらいの雲が多いときは約3km）の風の速さ（気象庁）。時速18km未満＝ゆっくり、54km以上＝速い。地図の雲の色：高い雲だけ＝薄い雲、低い雲か中くらいの雲が30%以上＝やや厚い、60%以上＝厚い。太陽と月の計算は SunCalc。山の影は「地形の目安」で計算し、建物の影は考えていません。</span>
     <span>光の角度：太陽の高さ・光が来る方角・影の長さ（背丈の何倍か）は、太陽の位置から計算した事実の数字です。「斜光」「夕焼け」の言葉は、太陽の高さが6°以下の時間（ゴールデンアワー）だけに使います。正午の太陽の高さは、その場所の夏至・冬至の正午と並べて表示します。</span>
@@ -659,6 +661,13 @@ function lightGeom(d, lat, lon) {
   return { alt, dir: compass((p.azimuth * DEG + 540) % 360), shadow, afternoon: p.azimuth > 0 };
 }
 
+// 1時間の降水量（mm）の言い方：気象庁の予報用語（弱い雨＝3mm未満、やや強い雨＝10〜20mm、強い雨＝20〜30mm…）
+function precWord(mm, r) {
+  if (mm == null || mm < 0.1) return "";
+  if (r && SNOW_CODES.includes(r.code)) return "雪";
+  return mm < 3 ? "弱い雨" : mm < 10 ? "雨" : mm < 20 ? "やや強い雨" : mm < 30 ? "強い雨" : mm < 50 ? "激しい雨" : mm < 80 ? "非常に激しい雨" : "猛烈な雨";
+}
+const mmText = (mm) => (mm >= 10 ? Math.round(mm) : Math.round(mm * 10) / 10) + "mm";
 const RAIN_CODES = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99];
 const SNOW_CODES = [71, 73, 75, 77, 85, 86];
 function weatherName(code, cloud) {
@@ -907,7 +916,7 @@ async function findPlaces(text) {
   return [];
 }
 
-const HOURLY = "weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,sunshine_duration,wind_speed_850hPa,wind_direction_850hPa,wind_speed_700hPa,wind_direction_700hPa,dew_point_2m,relative_humidity_2m,wind_speed_300hPa";
+const HOURLY = "weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,sunshine_duration,wind_speed_850hPa,wind_direction_850hPa,wind_speed_700hPa,wind_direction_700hPa,dew_point_2m,relative_humidity_2m,wind_speed_300hPa,precipitation";
 // 気象庁（約10日先まで）＋欧州（降水確率と、11日目から先の補い）
 async function fetchAll(lat, lon, start, end) {
   const today = tokyoToday();
@@ -942,6 +951,7 @@ async function fetchAll(lat, lon, start, end) {
         high: h.cloud_cover_high[k], temp: h.temperature_2m[k], feel: h.apparent_temperature[k],
         wind: h.wind_speed_10m[k], wdir: h.wind_direction_10m ? h.wind_direction_10m[k] : null,
         w850: h.wind_speed_850hPa ? h.wind_speed_850hPa[k] : null, d850: h.wind_direction_850hPa ? h.wind_direction_850hPa[k] : null,
+        prec: h.precipitation ? h.precipitation[k] : null,   // その1時間の降水量（mm）
         dew: h.dew_point_2m ? h.dew_point_2m[k] : null, rh: h.relative_humidity_2m ? h.relative_humidity_2m[k] : null,
         w300: h.wind_speed_300hPa ? h.wind_speed_300hPa[k] : null, vis: VIS[t.slice(0, 13)] ?? null,
         w700: h.wind_speed_700hPa ? h.wind_speed_700hPa[k] : null, d700: h.wind_direction_700hPa ? h.wind_direction_700hPa[k] : null, rain: RAIN_CODES.includes(code) || SNOW_CODES.includes(code),
@@ -1420,6 +1430,7 @@ function analyzeDay(map, date, place, extra = {}) {
     min: temps.length ? Math.round(Math.min(...temps)) : null,
     pop: pops.length ? Math.max(...pops) : null,
     rep, isRef: all.length > 0 && all.every((r) => r.src === "ec"),
+    precSum: all.some((r) => r.prec != null) ? all.reduce((s2, r) => s2 + (r.prec || 0), 0) : null,   // その日（0〜24時）の降水量の合計
   };
   const terrain = terrainSun(date, place, extra.terrain);
   const star = starNight(date, place, map);
@@ -1589,7 +1600,7 @@ function renderHero(key) {
   // 数字のます目：雲・降水・風・日照
   const stats = el("div", "stats");
   const wsub = `${windWord(r.wind)}${r.wdir != null ? "・" + compass(r.wdir) + "から" : ""}`;
-  for (const [label, val, sub, title] of [["全雲量", r.cloud + "%"], ["降水確率", popText(r.pop)], ["風", r.wind.toFixed(1) + "m", wsub, "地上の風の強さ（1秒あたりのm）"],
+  for (const [label, val, sub, title] of [["全雲量", r.cloud + "%"], ["降水確率", popText(r.pop), r.prec >= 0.1 ? `${mmText(r.prec)}/時・${precWord(r.prec, r)}` : "降水量 0mm", "降水確率と、その1時間の降水量の予報"], ["風", r.wind.toFixed(1) + "m", wsub, "地上の風の強さ（1秒あたりのm）"],
     ["日照", r.sun == null ? "—" : r.sun + "分", slotMin(key) === 60 ? "" : `${slotMin(key)}分のうち`, `その${slotMin(key)}分のうち、日が差す時間の予報`]]) {
     const s = el("div", "stat"); s.append(el("span", null, label), el("b", null, val)); if (sub) s.append(el("small", null, sub)); if (title) s.title = title; stats.append(s);
   }
@@ -1679,6 +1690,7 @@ function renderHours(firstKey) {
     b.append(el("span", "temp", Math.round(r.temp) + "°"));
     b.append(el("span", "c", "雲" + r.cloud + "%"));
     b.append(el("span", "p", "☂" + popText(r.pop)));
+    b.append(el("span", "mm", r.prec >= 0.1 ? mmText(r.prec) : ""));
     const bar = el("span", "bar"); bar.style.background = `var(${tok})`; bar.title = phase; b.append(bar);
     b.setAttribute("aria-label", `${keyLabel(k)} ${weatherName(r.code, r.cloud)} 気温${Math.round(r.temp)}度 雲${r.cloud}% 降水確率${popText(r.pop)}`);
     b.addEventListener("click", () => selectHour(k, false));
@@ -1853,7 +1865,7 @@ function renderDayBody(a, map, place) {
       const row = el("button", "slotrow" + (s.judge === "good" ? " is-good" : s.judge === "warn" ? " is-warn" : "")); row.type = "button";
       const t = el("span", "sr-time"); t.append(el("b", null, `${String(s.hour).padStart(2, "0")}:00`), el("small", null, s.label));
       const mid = el("span", "sr-mid");
-      mid.append(el("span", "sr-wx", `${weatherName(s.r.code, s.r.cloud)}・${Math.round(s.r.temp)}℃（体感${Math.round(s.r.feel)}℃）・風${s.r.wind.toFixed(1)}m（${windWord(s.r.wind)}）・降水${popText(s.r.pop)}`));
+      mid.append(el("span", "sr-wx", `${weatherName(s.r.code, s.r.cloud)}・${Math.round(s.r.temp)}℃（体感${Math.round(s.r.feel)}℃）・風${s.r.wind.toFixed(1)}m（${windWord(s.r.wind)}）・降水${popText(s.r.pop)}${s.r.prec >= 0.1 ? `（${mmText(s.r.prec)}/時）` : ""}`));
       mid.append(el("span", "sr-memo", s.text));
       const so = sunOutlook(sunFront(keyOfHour(a.date, s.hour), place), cloudFlow(s.r), s.r);
       if (so) mid.append(el("span", "sr-sun " + so.cls, so.text));
@@ -1907,7 +1919,7 @@ function renderDay(a, map, place, open) {
   if (rep) sum.append(glyph(glyphKind(rep, false), weatherName(rep.code, rep.cloud))); else sum.append(el("span"));
   const mid = el("span", "dr-mid");
   mid.append(el("span", "w", rep ? weatherName(rep.code, rep.cloud) : "予報なし"));
-  mid.append(el("span", "p", "☂" + popText(a.row.pop)));
+  mid.append(el("span", "p", "☂" + popText(a.row.pop) + (a.row.precSum >= 0.5 ? `・${mmText(a.row.precSum)}` : "")));
   mid.append(el("span", "ss", "日の入り " + fmtTime(a.st.sunset)));
   if (a.row.isRef) mid.append(el("span", "ref", "参考"));
   sum.append(mid);
