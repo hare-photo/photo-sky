@@ -629,8 +629,10 @@ function hourMemo(r, light) {
   if (st === "shade") return { text: "山の陰（直接の光なし）", judge: null };
   const base = hourMemoDay(r, light && light.geom);
   // 1時間の途中で日が差し始める・終わるときは、その時刻を添える
-  if (light && light.from) base.text = `${light.from}から日が差す・` + base.text;
-  if (light && light.until) base.text = `${light.until}まで日が差す・` + base.text;
+  // 雨・曇り（全雲量90%以上）のときは「日が差す」とは言わず、太陽の出入りの時刻だけを伝える
+  const dull = r.rain || r.cloud >= 90;
+  if (light && light.from) base.text = (dull ? `${light.from}に太陽が出る（雲で光は届きにくい）・` : `${light.from}から日が差す・`) + base.text;
+  if (light && light.until) base.text = (dull ? `${light.until}に太陽が隠れる・` : `${light.until}まで日が差す・`) + base.text;
   return base;
 }
 // 雲の様子は、ルール3・4の言葉から「早朝・夕方」「斜光」のような時間帯の決めつけを外したもの。
@@ -1658,7 +1660,7 @@ function renderHero(key) {
   const s2 = el("span", null, "日の入り "); s2.append(el("b", null, fmtTime(st.sunset)));
   sun.append(s1, s2);
   const tr = terrainSun(date, place, CURRENT_TERRAIN);
-  if (tr && tr.rise && Math.abs(tr.riseDiff) >= TERRAIN_MIN) sun.append(el("small", null, `山の向こうから日が当たる ${fmtTime(tr.rise)}`));
+  if (tr && tr.rise && Math.abs(tr.riseDiff) >= TERRAIN_MIN) sun.append(el("small", null, `太陽が山から出る ${fmtTime(tr.rise)}`));
   if (tr && tr.set && Math.abs(tr.setDiff) >= TERRAIN_MIN) sun.append(el("small", null, `山に日が隠れる ${fmtTime(tr.set)}`));
   hero.append(sun, magicBar(date, place, key));
   hero.hidden = false;
@@ -1829,14 +1831,16 @@ function renderDayBody(a, map, place) {
   if (a.terrainFailed) body.append(el("div", "note", "地形の目安（山による日の出・日の入りのずれ）は、いま計算できませんでした。少し時間をおいて読み込み直すと表示されます。"));
   if (tr) {
     const lines = [];
-    if (!tr.rise) lines.push("朝のうちは山の陰で、日が当たらない可能性があります");
-    else if (Math.abs(tr.riseDiff) >= TERRAIN_MIN) lines.push(tr.riseDiff > 0 ? `山を越えて日が当たる ${fmtTime(tr.rise)}（平地より${signed(tr.riseDiff)}）` : `高い所なので早く日が当たる ${fmtTime(tr.rise)}（平地より${signed(tr.riseDiff)}）`);
+    if (!tr.rise) lines.push("朝のうちは太陽が山に隠れていて、直接の光が届かない可能性があります");
+    else if (Math.abs(tr.riseDiff) >= TERRAIN_MIN) lines.push(tr.riseDiff > 0 ? `太陽が山から出る ${fmtTime(tr.rise)}（平地より${signed(tr.riseDiff)}）` : `高い所なので太陽が早く出る ${fmtTime(tr.rise)}（平地より${signed(tr.riseDiff)}）`);
     if (!tr.set) lines.push("夕方は早くから山の陰に入る可能性があります");
-    else if (Math.abs(tr.setDiff) >= TERRAIN_MIN) lines.push(tr.setDiff < 0 ? `山に日が隠れる ${fmtTime(tr.set)}（平地より${signed(tr.setDiff)}）` : `高い所なので遅くまで日が当たる ${fmtTime(tr.set)}（平地より${signed(tr.setDiff)}）`);
+    else if (Math.abs(tr.setDiff) >= TERRAIN_MIN) lines.push(tr.setDiff < 0 ? `太陽が山に隠れる ${fmtTime(tr.set)}（平地より${signed(tr.setDiff)}）` : `高い所なので太陽が遅く沈む ${fmtTime(tr.set)}（平地より${signed(tr.setDiff)}）`);
     if (lines.length) {
       const tbox = el("div", "terrain");
       tbox.append(el("b", "tt", "地形の目安"));
       lines.forEach((l) => tbox.append(el("div", null, l)));
+      // 太陽の位置だけの計算なので、雨・曇りの日はそのことを添える
+      if (a.kind === "rain" || a.bandName === "厚い曇り") tbox.append(el("div", "note", "この日は雨・曇りの予報のため、直接の光は届きにくい（時刻は太陽の位置だけの計算）"));
       tbox.title = "国土地理院の標高データ（近くは約10mごと）から計算。建物や木は入っていません。";
       body.append(tbox);
     }
