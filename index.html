@@ -250,6 +250,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .hitem .c { font-size: .72rem; }
 .hitem .p { font-size: .7rem; color: var(--rain); }
 .hitem .mm { font-size: .64rem; color: var(--rain); font-weight: 700; min-height: 1em; line-height: 1; }
+.hitem .mm.zero { color: var(--muted); font-weight: 400; opacity: .7; }
 .hitem .bar { width: 36px; height: 4px; border-radius: 2px; }
 
 /* 雲の層の見かた */
@@ -1690,9 +1691,9 @@ function renderHours(firstKey) {
     b.append(el("span", "temp", Math.round(r.temp) + "°"));
     b.append(el("span", "c", "雲" + r.cloud + "%"));
     b.append(el("span", "p", "☂" + popText(r.pop)));
-    b.append(el("span", "mm", r.prec >= 0.1 ? mmText(r.prec) : ""));
+    b.append(el("span", "mm" + (r.prec >= 0.1 ? "" : " zero"), r.prec == null ? "" : r.prec >= 0.1 ? mmText(r.prec) : "0mm"));
     const bar = el("span", "bar"); bar.style.background = `var(${tok})`; bar.title = phase; b.append(bar);
-    b.setAttribute("aria-label", `${keyLabel(k)} ${weatherName(r.code, r.cloud)} 気温${Math.round(r.temp)}度 雲${r.cloud}% 降水確率${popText(r.pop)}`);
+    b.setAttribute("aria-label", `${keyLabel(k)} ${weatherName(r.code, r.cloud)} 気温${Math.round(r.temp)}度 雲${r.cloud}% 降水確率${popText(r.pop)} 降水量${r.prec >= 0.1 ? mmText(r.prec) : "0mm"}`);
     b.addEventListener("click", () => selectHour(k, false));
     sc.append(b);
   }
@@ -1762,7 +1763,11 @@ function renderTimeline(a, map, place) {
     ["中層", (r) => r && { bg: mix("--cloud-mid", r.mid * 0.85), txt: num(r.mid), dark: r.mid >= 55 }],
     ["下層", (r) => r && { bg: mix("--cloud-low", r.low * 0.85), txt: num(r.low), dark: r.low >= 55 }],
     ["全体", (r) => r && { bg: mix("--cloud-all", r.cloud * 0.8), txt: num(r.cloud), dark: r.cloud >= 55 }],
-    ["降水", (r) => r && r.pop != null && { bg: mix("--rain", r.pop * 0.8), txt: num(r.pop), dark: r.pop >= 55 }],
+    ["降水%", (r) => r && r.pop != null && { bg: mix("--rain", r.pop * 0.8), txt: num(r.pop), dark: r.pop >= 55, title: `降水確率 ${r.pop}%` }],
+    // 1時間の降水量（mm）：0.1mm以上の時間に数字（10mm未満は小数1桁）。強いほど濃い色
+    ["雨量", (r) => r && r.prec != null && (r.prec >= 0.1
+      ? { bg: mix("--rain", Math.min(100, 25 + r.prec * 7)), txt: r.prec >= 10 ? Math.round(r.prec) : (Math.round(r.prec * 10) / 10).toFixed(1).replace(/^0/, ""), dark: r.prec >= 6, title: `${mmText(r.prec)}・${precWord(r.prec, r)}` }
+      : { title: "降水量 0mm" })],
     ["日照", (r) => r && r.sun != null && { bg: r.sun > 0 ? mix("--sky-gold", 20 + r.sun / 60 * 80) : "transparent", title: `日が差す時間 ${r.sun}分` }],
   ];
   for (const [name, fn] of rows) {
@@ -1787,7 +1792,7 @@ function renderTimeline(a, map, place) {
   const lg = el("div", "legend");
   const leg = (tok, text) => { const s = el("span"); const i = el("i"); i.style.background = `var(${tok})`; s.append(i, document.createTextNode(text)); return s; };
   lg.append(leg("--sky-gold", "ゴールデンアワー"), leg("--sky-blue", "ブルーアワー"), leg("--sky-twi", "薄明"), leg("--sky-night", "暗い夜"), leg("--moon", "月が出ている"),
-            el("span", null, "数字＝％の10の位（7＝70%台）"), el("span", null, "日照＝日が差す時間（濃いほど長い）"));
+            el("span", null, "数字＝％の10の位（7＝70%台）"), el("span", null, "雨量＝1時間の降水量（mm、.5＝0.5mm）"), el("span", null, "日照＝日が差す時間（濃いほど長い）"));
   wrap.append(lg);
   const ssIdx = cols.findIndex(([d, h]) => d === a.date && h === a.ssH);
   const toSunset = () => { sc.scrollLeft = Math.max(0, (ssIdx - 4) * 30); };
